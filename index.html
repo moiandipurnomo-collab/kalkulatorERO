@@ -1,639 +1,127 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kalkulator ERO</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sistem Request ERO / EPO</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-:root{
-  --bg:#f2f4f3; --surface:#fff; --ink:#15211f; --muted:#5d6b68; --line:#d9dfdd;
-  --accent:#1d5a4b; --accent-ink:#fff; --red:#c8102e; --red-bg:#fdecee; --ok:#1d7a4f;
-  --field:#f8faf9;
-}
-@media (prefers-color-scheme:dark){
-  :root{--bg:#101716;--surface:#18211f;--ink:#e8eeec;--muted:#9aa9a5;--line:#2c3a37;
-    --accent:#58b79f;--accent-ink:#0b1412;--red:#ff6b7f;--red-bg:#3a1a20;--ok:#5fcf9a;--field:#121b19;}
-}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1240px;margin:0 auto;padding:24px 16px 120px}
-h1{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}
-h2{font-size:16px;margin:0 0 12px;font-weight:600}
-.lead{color:var(--muted);margin:0 0 24px}
-section.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
-label{display:block;font-size:13px;color:var(--muted);font-weight:500}
-input,select{width:100%;margin-top:4px;padding:9px 10px;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;min-height:40px}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px}
-.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.meta dt{font-size:12px;color:var(--muted)} .meta dd{margin:0;font-weight:500}
-.items{display:flex;flex-direction:column;gap:12px}
-.item{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:14px;background:var(--surface)}
-.item.short{border-color:var(--red);border-left-color:var(--red);background:var(--red-bg)}
-.item.short input,.item.short select{background:var(--surface)}
-.item-head{display:flex;gap:8px;align-items:flex-end;margin-bottom:12px}
-.item-head label{flex:1}
-.rm{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:6px;width:40px;height:40px;font-size:20px;cursor:pointer}
-.rm:hover{color:var(--red);border-color:var(--red)}
-.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.calc{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
-.calc div span{display:block;font-size:12px;color:var(--muted)}
-.calc div b{font-size:18px;font-weight:600}
-.calc .ero b{font-size:22px;color:var(--accent)}
-.item.short .calc .ero b{color:var(--red)}
-.stockbox b{display:block;margin-top:4px;padding:9px 0;font-size:16px;font-weight:600}
-.alert{margin:12px 0 0;color:var(--red);font-weight:600}
-.btn{font:inherit;font-weight:600;border-radius:6px;padding:10px 16px;cursor:pointer;border:1px solid var(--accent);min-height:42px}
-.btn.primary{background:var(--accent);color:var(--accent-ink)}
-.btn.ghost{background:transparent;color:var(--accent)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.addrow{margin-top:12px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
-.bar-in{max-width:1240px;margin:0 auto;display:flex;gap:16px;align-items:center;justify-content:space-between}
-.bar-info{font-size:14px} .bar-info .bad{color:var(--red);font-weight:600} .bar-info .hint{color:var(--muted)}
-.banner{padding:12px 14px;border-radius:8px;margin-bottom:16px;background:var(--red-bg);color:var(--red);font-weight:500}
-.hidden{display:none!important}
-.recap-head{display:flex;flex-wrap:wrap;gap:6px 24px;margin-bottom:14px}
-.recap-head div span{display:block;font-size:12px;color:var(--muted)}
-.tablewrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left;white-space:normal;min-width:200px}
-th{font-size:12px;color:var(--muted);font-weight:500}
-tfoot td{font-weight:600;border-bottom:0}
-.ok{color:var(--ok);font-weight:600}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
-.spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
-@keyframes sp{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2s}}
-@media (max-width:720px){
-  .grid2,.meta{grid-template-columns:1fr}
-  .fields{grid-template-columns:1fr 1fr}
-  .calc{grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .bar-in{flex-direction:column;align-items:stretch;gap:8px}
-}
-
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
-.side{position:sticky;top:16px}
-.side .panel{margin-bottom:0}
-.hintp{margin:-6px 0 12px;font-size:13px;color:var(--muted)}
-.conv label{margin-bottom:12px}
-.conv .btn{width:100%}
-.cv-out{margin-top:14px}
-.cv-err{color:var(--red);font-weight:600;margin:0}
-.cv-main{padding:12px;border-radius:8px;background:var(--field);border:1px solid var(--line)}
-.cv-main span{display:block;font-size:12px;color:var(--muted)}
-.cv-main b{font-size:24px;font-weight:600;color:var(--accent)}
-.cv-main small{display:block;color:var(--muted);margin-top:2px}
-.conv h3{font-size:14px;margin:16px 0 8px;font-weight:600}
-.tg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.tg li{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-.tg .n{font-weight:500;overflow-wrap:anywhere}
-.tg .r{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:14px}
-.tg .r b{font-weight:600} .tg .r span{color:var(--muted)}
-.tg .note{margin-top:4px;font-size:12px;color:var(--muted)}
-@media (max-width:960px){.layout{grid-template-columns:1fr}.side{position:static}}
-
-.branch-head{display:flex;gap:8px;align-items:flex-end}
-.branch-head label{flex:1}
-.bnum{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600}
-.b-body{margin-top:14px}
-.addbranch{width:100%;border-style:dashed}
-.dblock{margin-top:18px}
-.dtitle{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-bottom:6px}
-.dtitle span{font-size:13px;color:var(--muted)}
-td.bad{color:var(--red);font-weight:600}
-tr.badrow td:first-child{box-shadow:inset 3px 0 0 var(--red)}
-.grand{margin-top:18px;padding:12px 14px;border-radius:8px;background:var(--field);border:1px solid var(--line);display:flex;justify-content:space-between;font-weight:600}
-dialog{width:min(980px,95vw);max-height:92vh;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
-dialog::backdrop{background:rgba(10,18,16,.55)}
-.dlg-in{display:flex;flex-direction:column;max-height:92vh}
-.dlg-in>h2{padding:18px 18px 0;margin:0}
-.dlg-body{padding:6px 18px 12px;overflow:auto}
-.dlg-foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
-.dlg-warn{margin:8px 0 0;color:var(--red);font-weight:600}
-@media print{
-  body{background:#fff;color:#000} .bar,.actions,#formView,.side,dialog{display:none!important}
-  section.panel{border:0;padding:0}
-}
-</style>
-</head>
-<body>
-<main>
-  <h1>Kalkulator ERO</h1>
-  <p class="lead">Pilih tanggal, tambahkan satu atau beberapa branch beserta SKU-nya, lalu ajukan. Data tersimpan ke Riwayat ERO dan stok gudang otomatis berkurang.</p>
-
-  <div id="banner" class="banner hidden" role="alert"></div>
-
-  <div class="layout">
-  <div class="col">
-    <div id="formView">
-      <section class="panel">
-        <label>Tanggal ERO (berlaku untuk semua branch)
-          <input id="tanggal" type="date">
-        </label>
-      </section>
-
-      <div id="branches"></div>
-      <button class="btn ghost addbranch" id="addBranchBtn" type="button">+ Tambah Branch</button>
-    </div>
-
-    <section class="panel hidden" id="recap" aria-live="polite">
-      <h2><span class="ok">✓</span> ERO berhasil diajukan</h2>
-      <div id="recapBody"></div>
-      <div class="actions">
-        <button class="btn primary" id="newBtn" type="button">Buat ERO baru</button>
-        <button class="btn ghost" id="copyBtn" type="button">Salin rekap</button>
-        <button class="btn ghost" id="printBtn" type="button">Cetak / simpan PDF</button>
-      </div>
-    </section>
-  </div>
-
-  <aside class="side" id="convBox">
-    <section class="panel conv">
-      <h2>Konversi SKU</h2>
-      <p class="hintp">Ubah jumlah satuan terkecil (misal SMU) ke satuan stok.</p>
-      <label>SKU
-        <select id="cvSku"><option value="">Memuat daftar SKU…</option></select>
-      </label>
-      <label>Jumlah <span id="cvUnit"></span>
-        <input id="cvQty" type="number" inputmode="decimal" min="0" step="any">
-      </label>
-      <button class="btn primary" id="cvBtn" type="button">Convert</button>
-      <div class="cv-out" id="cvOut" aria-live="polite"></div>
-    </section>
-  </aside>
-  </div>
-</main>
-
-<div class="bar" id="bar">
-  <div class="bar-in">
-    <div class="bar-info" id="barInfo"><span class="hint">Pilih branch untuk mulai.</span></div>
-    <button class="btn primary" id="submitBtn" type="button" disabled>Ajukan ERO</button>
-  </div>
-</div>
-
-<dialog id="review" aria-labelledby="reviewTitle">
-  <div class="dlg-in">
-    <h2 id="reviewTitle">Tinjau pengajuan ERO</h2>
-    <div class="dlg-body" id="reviewBody"></div>
-    <div class="dlg-foot">
-      <button class="btn ghost" id="reviewBack" type="button">Kembali edit</button>
-      <button class="btn primary" id="reviewOk" type="button">Konfirmasi &amp; Ajukan</button>
-    </div>
-  </div>
-</dialog>
-
+:root{--bg:#f4f6f8;--c:#fff;--t:#1d2430;--m:#6b7686;--p:#0d6e5b;--b:#dde2e8}
+@media(prefers-color-scheme:dark){:root{--bg:#161a20;--c:#1f252d;--t:#e8ecf1;--m:#98a2b0;--p:#3cc2a5;--b:#333c47}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--c);border-bottom:1px solid var(--b)}
+h1{font-size:17px;margin:0}nav{display:flex;gap:6px}
+button,select,input{font:inherit;color:var(--t);background:var(--c);border:1px solid var(--b);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button.on,button.pri{background:var(--p);color:#fff;border-color:var(--p)}
+main{max-width:1100px;margin:auto;padding:14px}.card{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--m)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:130px;overflow:auto}.chip{flex-direction:row;align-items:center;gap:4px;border:1px solid var(--b);border-radius:14px;padding:3px 10px;font-size:13px;color:var(--t)}
+table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--b)}th{font-size:12px;color:var(--m)}td input{width:90px}
+.q{font-weight:700;color:var(--p)}small,.m{color:var(--m)}.wrap{overflow-x:auto}#msg{padding:8px 12px;border-radius:6px;margin-bottom:10px;background:var(--c);border:1px solid var(--p)}
+</style></head><body>
+<header><h1>Sistem Request ERO / EPO</h1><nav id="nav"></nav><span><small id="sync">memuat…</small> <button onclick="boot()">⟳</button></span></header>
+<main><div id="msg" hidden></div><div id="app"></div></main>
 <script>
-/* ====== GANTI DENGAN URL WEB APP APPS SCRIPT ANDA ====== */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyH71LdrsRzGazl0AaoraqH1P9AuJrLrkR4Lf8dCEt1hIZtJhW1BS0rdMGsB-k0M_9eqA/exec';
-/* ======================================================= */
+// ===== KONFIGURASI =====
+const CFG={
+ SHEET_ID:'1FAHOfx6Srlf1s_b2ZAN1X_AfAXXn34tS1A1gnUTVYZg',   // sheet harus "Anyone with the link: Viewer"
+ TAB:{master:'Master',konv:'Master SKU Konversi',smu:'Daily SMU',epo:'Riwayat EPO',ero:'Riwayat ERO'},
+ WEB_APP_URL:'https://script.google.com/macros/s/AKfycbyH71LdrsRzGazl0AaoraqH1P9AuJrLrkR4Lf8dCEt1hIZtJhW1BS0rdMGsB-k0M_9eqA/exec',            // isi URL Apps Script Web App (lihat apps-script.gs) agar tombol Ajukan menyimpan ke Riwayat
+ ARRIVAL_DAYS:[1,4], ARRIVAL_HOUR:12,   // buah datang Senin(1) & Kamis(4) jam 12:00
+ EPO_DAYS:5, MIN_DAYS:7,                // SMU = rata-rata tgl 1 s/d tgl pengajuan (jika data < MIN_DAYS hari, pakai 30 hari terakhir)
+ HOURLY:/AIR GALON|ES BATU/i            // selain kategori "Buah", SKU ini juga dihitung per jam
+};
+let S={br:[],skus:[],conv:{},cat:{},idx:{},bd:{},last:new Date()},tab='epo',SEL={epo:{},ero:{},trend:{}},META={},ch=null,q='';
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f1=n=>isFinite(n)?String(Math.round(n*10)/10):'-',N=s=>String(s).toUpperCase().replace(/\s+/g,' ').trim();
+const nowL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const fd=d=>d.toLocaleString('id-ID',{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+['epo','ero'].forEach(t=>META[t]={dt:nowL(),by:'',del:{}});META.trend={from:'',to:'',sku:''};
+function csv(t){const r=[];let w=[],c='',z=0;for(let i=0;i<t.length;i++){const h=t[i];if(z){if(h=='"'){if(t[i+1]=='"'){c+='"';i++}else z=0}else c+=h}else if(h=='"')z=1;else if(h==','){w.push(c);c=''}else if(h=='\n'){w.push(c);r.push(w);w=[];c=''}else if(h!='\r')c+=h}w.push(c);r.push(w);return r}
+const load=(n,rg)=>fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(n)}${rg?'&range='+rg:''}`).then(r=>{if(!r.ok)throw Error(n);return r.text()}).then(csv);
+function num(s){s=String(s||'').trim();if(!s)return NaN;if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(/^\d{1,3}(,\d{3})+$/.test(s))s=s.replace(/,/g,'');else s=s.replace(',','.');return parseFloat(s)}
+function pd(s){s=String(s).trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return new Date(+m[1],m[2]-1,+m[3]);if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return new Date(+m[3],m[1]-1,+m[2]);return null} // mm/dd/yyyy sesuai format sheet
+function tm(s){const m=String(s).match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);if(!m)return NaN;let h=+m[1];if(/pm/i.test(m[3])&&h<12)h+=12;if(/am/i.test(m[3])&&h==12)h=0;return h+m[2]/60}
+const col=(h,re)=>h.findIndex(x=>re.test(x)),iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function sz(n){let m=n.match(/\((\d+(?:[.,]\d+)?)\s*(KG|GR|G|L|ML|PCS|LBR)\)/i)||n.match(/\b(\d+(?:[.,]\d+)?)\s*(KG)\b/i);if(m){const v=num(m[1]);return /^(KG|L)$/i.test(m[2])?v*1000:v}return /\/KG\//i.test(n)?1000:1}
+const un=s=>(S.conv[N(s)]||{}).u||(s.match(/\/(PCK|PCS|KG|ML)\b/i)||[])[1]||'PCS';
+const hourly=s=>S.cat[s]=='Buah'||CFG.HOURLY.test(s);
 
-const $ = s => document.querySelector(s);
-const state = { outlets: [], wh: {}, branches: [], uid: 0, cfg: { leadDays: 7, allowShortage: false },
-                lastRecap: null, busy: false, konv: null, konvError: '' };
+async function boot(){
+ try{
+  const [m,k,d]=await Promise.all([load(CFG.TAB.master),load(CFG.TAB.konv),load(CFG.TAB.smu,'A:F')]);
+  // Master
+  const mh=m.findIndex(r=>r.some(x=>x.trim()=='Branch')),h=m[mh],ib=col(h,/^branch/i),iw=col(h,/warehouse/i),io=col(h,/open/i),ic=col(h,/clos/i),ir=col(h,/reguler/i);
+  S.br=m.slice(mh+1).filter(r=>r[ib]&&r[ib].trim()).map(r=>{const dt=pd(r[ir]||'');return{name:r[ib].trim(),wh:(r[iw]||'').trim(),open:tm(r[io]),close:tm(r[ic]),wd:dt?dt.getDay():-1}});
+  S.br.forEach(b=>{if(isNaN(b.open))b.open=8;if(isNaN(b.close))b.close=21});
+  // Daily SMU (Sales Date | Branch | Product | Category | Unit | Qty Total)
+  const dh=d.findIndex(r=>/sales date/i.test(r[0])),rec=d.slice(dh+1);
+  const cd={},reg=n=>{n=n.trim();const k=N(n);return cd[k]||(cd[k]=n)},canon=t=>{const k=N(t);if(cd[k])return cd[k];const p=Object.keys(cd).find(x=>x.startsWith(k+' ('));return p?cd[p]:reg(t)};
+  rec.forEach(r=>{if(r[2]&&r[2].trim()){const n=reg(r[2]);S.cat[n]=S.cat[n]||r[3]}});
+  // Konversi: A-D = unit stok & convert; F-K = produk WIP -> bahan (faktor)
+  const kh=k.findIndex(r=>/^product$/i.test(r[0].trim()));S.conv={};const map={};let prev='';
+  k.slice(kh+1).forEach(r=>{if(r[0].trim()){const n=reg(r[0]);S.conv[N(n)]={c:num(r[2])||1,u:(r[1]||'').trim()}}
+   if(r[5].trim())prev=r[5].trim();if(prev&&r[8].trim())(map[N(prev)]=map[N(prev)]||[]).push({t:canon(r[8]),f:num(r[9])*(num(r[7])||1)})});
+  S.idx={};S.bd={};let L=0;
+  const put=(b,s,dt,v)=>{(S.idx[b+'|'+s]=S.idx[b+'|'+s]||[]).push({d:dt,v})};
+  rec.forEach(r=>{const dt=pd(r[0]),v=num(r[5]),b=(r[1]||'').trim();if(!dt||isNaN(v)||!b||!r[2])return;
+   (S.bd[b]=S.bd[b]||new Set()).add(+dt);L=Math.max(L,+dt);const s=reg(r[2]),c=S.conv[N(s)];
+   put(b,s,dt,v/(c?c.c:sz(s)));(map[N(s)]||[]).forEach(x=>put(b,x.t,dt,v*x.f))});
+  Object.keys(S.bd).forEach(b=>S.bd[b]=[...S.bd[b]]);S.last=new Date(L||Date.now());
+  S.skus=[...new Set(Object.keys(S.idx).map(x=>x.split('|').slice(1).join('|')).concat(Object.values(cd)))].sort();
+  $('#sync').textContent='sync '+new Date().toLocaleTimeString('id-ID')+' · data s/d '+iso(S.last);
+ }catch(e){msg('Gagal memuat sheet "'+e.message+'". Pastikan sheet dibagikan "Anyone with the link – Viewer".')}
+ render()}
+function msg(t){const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=1,9000)}
+function avg(b,s,sub){const end=Math.min(+sub,+S.last),bd=S.bd[b]||[];let st=+new Date(sub.getFullYear(),sub.getMonth(),1);
+ const cnt=f=>bd.filter(x=>x>=f&&x<=end).length;if(cnt(st)<CFG.MIN_DAYS)st=end-29*864e5;const n=cnt(st);if(!n)return 0;
+ return(S.idx[b+'|'+s]||[]).filter(r=>+r.d>=st&&+r.d<=end).reduce((x,r)=>x+r.v,0)/n}
+function nextArr(a){for(let i=0;i<9;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i,CFG.ARRIVAL_HOUR);if(CFG.ARRIVAL_DAYS.includes(d.getDay())&&d>a)return d}}
+function openHrs(a,b,br){let t=0;for(let x=+a;x<+b;x+=9e5){const d=new Date(x),h=d.getHours()+d.getMinutes()/60;if(br.open<br.close?(h>=br.open&&h<br.close):(h>=br.open||h<br.close))t+=.25}return t}
+function nextDay(a,wd){if(wd<0)return'';for(let i=1;i<=8;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);if(d.getDay()==wd)return iso(d)}return''}
+function delDate(b){return META.ero.del[b.name]??nextDay(new Date(META.ero.dt),b.wd)}
+function calc(t,b,r){const sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok),hr=t=='epo'&&hourly(r.sku);let doc,v,u='hari';
+ if(t=='epo'){if(hr){const ar=nextArr(sub),jam=Math.max(1,b.close>b.open?b.close-b.open:b.close+24-b.open);doc=(ar-sub)/36e5;u='jam';v=a/jam*openHrs(sub,ar,b)-st}else{doc=CFG.EPO_DAYS;v=a*doc-st}}
+ else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd)-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
+ return{a,doc,u,q:isNaN(st)||isNaN(v)?NaN:Math.max(0,Math.ceil(v-1e-9)),unit:un(r.sku)}}
 
-/* ---------- util ---------- */
-const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
-const fmt = n => (n === null || n === undefined || isNaN(n)) ? '–' : nf.format(n);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dmy = k => k ? k.split('-').reverse().join('/') : '';
-const toNum = v => (v === '' || v === null || v === undefined) ? null : (isFinite(Number(v)) ? Number(v) : null);
-const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
-const keyOf = (wh, sku) => wh + '||' + sku;
+const T={epo:'EPO (Pembelian)',ero:'ERO (Ke Warehouse)',trend:'Trend SMU'};
+function render(){$('#nav').innerHTML=Object.keys(T).map(k=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${T[k]}</button>`).join('');
+ $('#app').innerHTML=tab=='trend'?trendV():reqV(tab);if(tab=='trend')draw();else fillAll()}
+const chips=(t,fn)=>`<div class=chips>${S.br.map((b,i)=>b.name.toLowerCase().includes(q)?`<label class=chip><input type=checkbox ${SEL[t][i]?'checked':''} onchange="${fn}(${i},this.checked)">${esc(b.name)}</label>`:'').join('')}</div>`;
+function reqV(t){const M=META[t];return`<div class=card><div class=row><label>Tanggal & jam pengajuan<input type=datetime-local value="${M.dt}" onchange="META.${t}.dt=this.value;render()"></label>
+<label>Pemohon<input value="${esc(M.by)}" oninput="META.${t}.by=this.value"></label>
+<label>Cari branch<input value="${esc(q)}" oninput="q=this.value.toLowerCase();render()" placeholder="ketik nama branch"></label></div>
+<div style="margin-top:8px"><b>Pilih Branch</b> <small>(boleh lebih dari satu)</small></div>${chips(t,'tg')}</div>`+
+ Object.keys(SEL[t]).filter(i=>SEL[t][i]).map(i=>card(t,+i)).join('')+
+ `<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button><button onclick="pr('${t}')">🖨 Cetak PDF</button></div>`}
+function card(t,i){const b=S.br[i],rows=SEL[t][i]===true?(SEL[t][i]=[]):SEL[t][i];
+ const info=t=='epo'?`Kedatangan buah: <b>${fd(nextArr(new Date(META.epo.dt)))}</b>`:`Kirim reguler: <input type=date value="${delDate(b)}" onchange="META.ero.del['${esc(b.name)}']=this.value;render()">`;
+ return`<div class=card><div class=row style="justify-content:space-between"><b>${esc(b.name)}</b>${t=='ero'?`<small>${esc(b.wh)}</small>`:''}<small>Buka ${f1(b.open)}–${f1(b.close)} · ${info}</small>
+ <select onchange="add('${t}',${i},this)"><option value="">+ tambah SKU</option>${S.skus.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div>
+ <div class=wrap><table><tr><th>SKU</th><th>Daily SMU (avg 1–tgl pengajuan)</th><th>Stok saat ini</th><th>DOC</th><th>Jumlah ${t.toUpperCase()}</th><th></th></tr>
+ ${rows.map((r,j)=>`<tr data-t=${t} data-b=${i} data-i=${j}><td>${esc(r.sku)}</td><td class=a></td><td><input type=number min=0 step=any value="${r.stok}" oninput="sv(this)"></td><td class=d></td><td class=q></td><td><button onclick="rm('${t}',${i},${j})">✕</button></td></tr>`).join('')||'<tr><td colspan=6 class=m>Belum ada SKU</td></tr>'}</table></div></div>`}
+function tg(i,c){SEL[tab][i]=c?SEL[tab][i]||true:false;render()}
+function add(t,i,s){if(!s.value)return;const a=SEL[t][i]===true||!SEL[t][i]?(SEL[t][i]=[]):SEL[t][i];if(!a.some(r=>r.sku==s.value))a.push({sku:s.value,stok:''});render()}
+function rm(t,i,j){SEL[t][i].splice(j,1);render()}
+function sv(el){const tr=el.closest('tr');SEL[tr.dataset.t][tr.dataset.b][+tr.dataset.i].stok=el.value;fill(tr)}
+function fill(tr){const t=tr.dataset.t,b=S.br[+tr.dataset.b],c=calc(t,b,SEL[t][tr.dataset.b][+tr.dataset.i]);tr.querySelector('.a').textContent=f1(c.a);tr.querySelector('.d').textContent=f1(c.doc)+' '+c.u;tr.querySelector('.q').textContent=isNaN(c.q)?'-':c.q+' '+c.unit}
+const fillAll=()=>document.querySelectorAll('tr[data-t]').forEach(fill);
+function collect(t){const out=[];Object.keys(SEL[t]).forEach(i=>{const b=S.br[i];if(!b||!Array.isArray(SEL[t][i]))return;SEL[t][i].forEach(r=>{const c=calc(t,b,r);out.push({b:b.name,wh:b.wh,sku:r.sku,a:c.a,stok:r.stok,doc:f1(c.doc)+' '+c.u,unit:c.unit,q:c.q,tgl:t=='epo'?fd(nextArr(new Date(META.epo.dt))):delDate(b)})})});return out}
+const no=t=>t.toUpperCase()+'-'+META[t].dt.replace(/\D/g,'');
+function chk(t){const r=collect(t);if(!r.length||r.some(x=>x.stok===''||isNaN(x.q))){msg('Lengkapi Branch, SKU, dan sisa stok (dan tanggal kirim untuk ERO) terlebih dahulu.');return null}return r}
+async function aju(t){const r=chk(t);if(!r)return;if(!META[t].by){msg('Isi nama pemohon.');return}
+ if(!CFG.WEB_APP_URL){msg('WEB_APP_URL belum diisi — pasang apps-script.gs terlebih dahulu agar tersimpan ke Riwayat.');return}
+ const tg=iso(new Date(META[t].dt)),ts=fd(new Date()),rows=r.map(x=>t=='epo'?[tg,x.b,x.sku,+x.stok,+f1(x.a),x.doc,x.q,ts,no(t)]:[tg,x.wh,x.b,x.sku,+x.stok,+f1(x.a),x.doc,x.q,ts,no(t)]);
+ try{await fetch(CFG.WEB_APP_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({sheet:CFG.TAB[t],rows})});
+  msg(`${no(t)} diajukan & disimpan ke ${CFG.TAB[t]}. Silakan cetak PDF.`);SEL[t]={};META[t].dt=nowL();render()}catch(e){msg('Gagal mengirim: '+e.message)}}
+function pr(t){const r=chk(t);if(!r)return;const w=open('','_blank');
+ w.document.write(`<title>${no(t)}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:5px;text-align:left}</style><h2>Form ${t.toUpperCase()}</h2><p>No: ${no(t)}<br>Tanggal: ${fd(new Date(META[t].dt))}<br>Pemohon: ${esc(META[t].by)}</p><table><tr><th>Branch</th>${t=='ero'?'<th>Warehouse</th>':''}<th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah</th><th>${t=='epo'?'Kedatangan':'Kirim'}</th></tr>${r.map(x=>`<tr><td>${esc(x.b)}</td>${t=='ero'?`<td>${esc(x.wh)}</td>`:''}<td>${esc(x.sku)}</td><td>${f1(x.a)}</td><td>${x.stok}</td><td>${x.doc}</td><td>${x.q} ${x.unit}</td><td>${x.tgl}</td></tr>`).join('')}</table>`);w.document.close();setTimeout(()=>w.print(),300)}
 
-function showBanner(msg) {
-  const b = $('#banner');
-  if (!msg) { b.classList.add('hidden'); return; }
-  b.textContent = msg; b.classList.remove('hidden');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-async function apiGet(action, params = {}) {
-  const u = new URL(API_URL);
-  u.searchParams.set('action', action);
-  Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
-  const r = await fetch(u);
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'Gagal memuat data.');
-  return j;
-}
-async function apiPost(payload) {
-  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
-  return r.json();
-}
-
-/* ---------- rumus (sama dengan backend) ---------- */
-function calc(soAkhir, smu) {
-  const k = $('#tanggal').value;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || soAkhir === null || smu === null) return null;
-  const [y, m, d] = k.split('-').map(Number);
-  const lastDay = new Date(y, m, 0).getDate();
-  const smuHarian = smu / d;
-  const doc = smuHarian > 0 ? soAkhir / smuHarian : null;
-  const raw = smuHarian * ((lastDay - d) + state.cfg.leadDays) - soAkhir;
-  return { smuHarian, doc, jumlah: Math.max(0, Math.ceil(Math.round(raw * 1e6) / 1e6)) };
-}
-
-function stockFor(wh, sku) {
-  const k = $('#tanggal').value, w = state.wh[wh];
-  const rec = w && w.skus.find(s => s.sku === sku);
-  if (!sku || !rec) return { state: 'nosku', qty: null };
-  if (!w.dates.includes(k)) return { state: 'nodate', qty: null };
-  return { state: 'ok', qty: rec.stock[k] ?? 0 };
-}
-
-async function loadWh(name, force) {
-  if (!force && state.wh[name]) return;
-  try {
-    const j = await apiGet('stock', { warehouse: name });
-    state.wh[name] = { skus: j.skus, dates: j.dates };
-  } catch (e) { showBanner('Gagal memuat stok ' + name + ': ' + e.message); }
-}
-
-/* ---------- init ---------- */
-async function init() {
-  $('#tanggal').value = todayKey();
-  if (API_URL.startsWith('GANTI')) { showBanner('URL Web App belum diisi. Ubah konstanta API_URL di index.html.'); return; }
-  try {
-    const j = await apiGet('bootstrap');
-    state.outlets = j.outlets.sort((x, y) => x.outlet.localeCompare(y.outlet, 'id'));
-    state.cfg = j.config; state.konv = j.konversi; state.konvError = j.konversiError || '';
-  } catch (e) { showBanner('Gagal memuat daftar outlet: ' + e.message); }
-  setupConv();
-  addBranch(false);
-}
-
-/* ---------- branch ---------- */
-const bEl = b => document.querySelector(`.branch[data-b="${b.id}"]`);
-const iEl = it => document.querySelector(`.item[data-i="${it.id}"]`);
-const hasData = it => !!(it.sku || it.soAwal || it.soAkhir || it.smu);
-
-function addBranch(focus) {
-  const b = { id: ++state.uid, outlet: null, items: [], loading: false };
-  state.branches.push(b);
-  const el = document.createElement('section');
-  el.className = 'panel branch'; el.dataset.b = b.id;
-  el.innerHTML = `
-    <div class="branch-head">
-      <label><span class="bnum"></span>Branch <select class="b-outlet"></select></label>
-      <button class="rm b-rm" type="button" aria-label="Hapus branch" title="Hapus branch">×</button>
-    </div>
-    <dl class="meta hidden">
-      <div><dt>Warehouse penyuplai</dt><dd class="m-wh">–</dd></div>
-      <div><dt>Store Manager</dt><dd class="m-sm">–</dd></div>
-      <div><dt>Area Manager</dt><dd class="m-am">–</dd></div>
-    </dl>
-    <div class="b-body hidden">
-      <div class="items"></div>
-      <div class="addrow"><button class="btn ghost b-add" type="button">+ Tambah SKU</button></div>
-    </div>`;
-  $('#branches').appendChild(el);
-  el.querySelector('.b-outlet').addEventListener('change', e => onBranchOutlet(b, e.target));
-  el.querySelector('.b-add').addEventListener('click', () => addItem(b, true));
-  el.querySelector('.b-rm').addEventListener('click', () => removeBranch(b));
-  refreshOutletOptions(); branchChrome(); updateBar();
-  if (focus) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.querySelector('.b-outlet').focus(); }
-}
-
-function removeBranch(b) {
-  if (state.branches.length < 2) return;
-  if (b.items.some(hasData) && !confirm('Hapus branch ini beserta SKU yang sudah diisi?')) return;
-  state.branches = state.branches.filter(x => x.id !== b.id);
-  bEl(b).remove(); refreshOutletOptions(); branchChrome(); updateAll();
-}
-
-function branchChrome() {
-  state.branches.forEach((b, i) => {
-    const el = bEl(b);
-    el.querySelector('.bnum').textContent = '#' + (i + 1);
-    el.querySelector('.b-rm').classList.toggle('hidden', state.branches.length < 2);
-  });
-}
-
-function refreshOutletOptions() {
-  const used = new Set(state.branches.map(b => b.outlet && b.outlet.outlet).filter(Boolean));
-  state.branches.forEach(b => {
-    const cur = b.outlet ? b.outlet.outlet : '';
-    bEl(b).querySelector('.b-outlet').innerHTML = '<option value="">Pilih outlet…</option>' + state.outlets.map(o =>
-      `<option value="${esc(o.outlet)}" ${o.outlet === cur ? 'selected' : ''} ${used.has(o.outlet) && o.outlet !== cur ? 'disabled' : ''}>${esc(o.outlet)}</option>`).join('');
-  });
-}
-
-async function onBranchOutlet(b, sel) {
-  const o = state.outlets.find(x => x.outlet === sel.value), prev = b.outlet;
-  if (!o || (prev && prev.outlet === o.outlet)) { sel.value = prev ? prev.outlet : ''; return; }
-  if (b.items.some(hasData) && !confirm('Ganti branch akan mengosongkan SKU pada branch ini. Lanjutkan?')) { sel.value = prev ? prev.outlet : ''; return; }
-  showBanner('');
-  if (!o.warehouse) { showBanner('Outlet ini belum punya Warehouse di data master.'); sel.value = prev ? prev.outlet : ''; return; }
-
-  const el = bEl(b);
-  b.outlet = o; b.items = []; el.querySelector('.items').innerHTML = '';
-  el.querySelector('.m-wh').textContent = o.warehouse;
-  el.querySelector('.m-sm').textContent = o.storeManager || '–';
-  el.querySelector('.m-am').textContent = o.areaManager || '–';
-  el.querySelector('.meta').classList.remove('hidden');
-  el.querySelector('.b-body').classList.remove('hidden');
-  refreshOutletOptions();
-
-  b.loading = true; updateBar();
-  await loadWh(o.warehouse, true);                 // stok terbaru setiap branch dipilih
-  b.loading = false;
-  if (b.outlet !== o) return;
-  addItem(b, true);
-  updateAll();
-}
-
-/* ---------- baris SKU ---------- */
-function addItem(b, focus) {
-  const it = { id: ++state.uid, sku: '', soAwal: '', soAkhir: '', smu: '' };
-  b.items.push(it);
-  const el = document.createElement('article');
-  el.className = 'item'; el.dataset.i = it.id;
-  el.innerHTML = `
-    <div class="item-head">
-      <label>SKU <select class="f-sku"></select></label>
-      <button class="rm" type="button" aria-label="Hapus SKU" title="Hapus SKU">×</button>
-    </div>
-    <div class="fields">
-      <div class="stockbox"><label>Stok gudang <span class="stk-date"></span></label><b class="f-stock">–</b></div>
-      <label>SO awal (tgl 1)<input class="f-soAwal" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label>SO akhir<input class="f-soAkhir" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label>SMU (bulanan)<input class="f-smu" type="number" inputmode="decimal" min="0" step="any"></label>
-    </div>
-    <div class="calc">
-      <div><span>SMU harian</span><b class="o-smuH">–</b></div>
-      <div><span>DOC (hari)</span><b class="o-doc">–</b></div>
-      <div class="ero"><span>Jumlah ERO</span><b class="o-ero">–</b></div>
-    </div>
-    <p class="alert hidden" role="alert"></p>`;
-  bEl(b).querySelector('.items').appendChild(el);
-
-  el.querySelector('.f-sku').addEventListener('change', e => { it.sku = e.target.value; refreshSkuOptions(b); updateAll(); });
-  ['soAwal','soAkhir','smu'].forEach(f => el.querySelector('.f-' + f).addEventListener('input', e => { it[f] = e.target.value; updateAll(); }));
-  el.querySelector('.rm').addEventListener('click', () => {
-    b.items = b.items.filter(x => x.id !== it.id); el.remove();
-    if (!b.items.length) addItem(b, false);
-    refreshSkuOptions(b); updateAll();
-  });
-  refreshSkuOptions(b); updateAll();
-  if (focus) el.querySelector('.f-sku').focus();
-}
-
-function refreshSkuOptions(b) {
-  if (!b.outlet) return;
-  const w = state.wh[b.outlet.warehouse], list = w ? w.skus : [];
-  const used = new Set(b.items.map(i => i.sku).filter(Boolean));
-  b.items.forEach(it => {
-    const sel = iEl(it) && iEl(it).querySelector('.f-sku'); if (!sel) return;
-    sel.innerHTML = '<option value="">Pilih SKU…</option>' + list.map(s =>
-      `<option value="${esc(s.sku)}" ${s.sku === it.sku ? 'selected' : ''} ${used.has(s.sku) && s.sku !== it.sku ? 'disabled' : ''}>${esc(s.sku)}</option>`).join('');
-  });
-}
-
-/* total ERO per Warehouse+SKU dari SEMUA branch (satu gudang bisa menyuplai beberapa branch) */
-function demandMap() {
-  const dm = {};
-  state.branches.forEach(b => b.outlet && b.items.forEach(it => {
-    const c = calc(toNum(it.soAkhir), toNum(it.smu));
-    if (it.sku && c) dm[keyOf(b.outlet.warehouse, it.sku)] = (dm[keyOf(b.outlet.warehouse, it.sku)] || 0) + c.jumlah;
-  }));
-  return dm;
-}
-
-function evalItem(b, it, dm) {
-  const wh = b.outlet.warehouse;
-  const st = stockFor(wh, it.sku), c = calc(toNum(it.soAkhir), toNum(it.smu));
-  const complete = !!it.sku && toNum(it.soAwal) !== null && toNum(it.soAkhir) !== null && toNum(it.smu) !== null
-                   && toNum(it.soAwal) >= 0 && toNum(it.soAkhir) >= 0 && toNum(it.smu) >= 0 && !!c;
-  let problem = null;
-  if (it.sku && st.state === 'nodate') problem = `Tanggal ${dmy($('#tanggal').value)} tidak ada di Inventory Stock, stok tidak bisa dicek.`;
-  else if (c && st.state === 'ok') {
-    const total = dm[keyOf(wh, it.sku)] || c.jumlah;
-    if (total > st.qty) problem = total === c.jumlah
-      ? `Stok gudang ${fmt(st.qty)} tidak cukup untuk ERO ${fmt(c.jumlah)} (kurang ${fmt(c.jumlah - st.qty)}).`
-      : `Stok gudang ${fmt(st.qty)} tidak cukup: total ERO SKU ini dari semua branch = ${fmt(total)} (kurang ${fmt(total - st.qty)}).`;
-  }
-  return { st, c, complete, problem };
-}
-
-function updateRow(b, it, dm) {
-  const el = iEl(it); if (!el) return;
-  const { st, c, problem } = evalItem(b, it, dm);
-  el.querySelector('.stk-date').textContent = it.sku ? '(' + dmy($('#tanggal').value) + ')' : '';
-  el.querySelector('.f-stock').textContent = st.state === 'ok' ? fmt(st.qty) : (st.state === 'nodate' ? 'Tidak ada data' : '–');
-  el.querySelector('.o-smuH').textContent = c ? fmt(c.smuHarian) : '–';
-  el.querySelector('.o-doc').textContent = c ? (c.doc === null ? '∞' : fmt(c.doc)) : '–';
-  el.querySelector('.o-ero').textContent = c ? fmt(c.jumlah) : '–';
-  el.classList.toggle('short', !!problem);
-  const a = el.querySelector('.alert'); a.textContent = problem || ''; a.classList.toggle('hidden', !problem);
-}
-
-function updateAll() {
-  const dm = demandMap();
-  state.branches.forEach(b => b.outlet && b.items.forEach(it => updateRow(b, it, dm)));
-  updateBar();
-}
-
-function summary() {
-  const dm = demandMap();
-  let nb = 0, ni = 0, total = 0, bad = 0, incomplete = 0;
-  state.branches.forEach(b => {
-    nb++;
-    if (!b.outlet || b.loading || !b.items.length) { incomplete++; return; }
-    b.items.forEach(it => {
-      ni++;
-      const e = evalItem(b, it, dm);
-      if (e.c) total += e.c.jumlah;
-      if (e.problem) bad++;
-      if (!e.complete) incomplete++;
-    });
-  });
-  return { nb, ni, total, bad, incomplete };
-}
-
-function updateBar() {
-  const btn = $('#submitBtn'), info = $('#barInfo');
-  if (state.loadingMsg) { info.innerHTML = state.loadingMsg; }
-  const s = summary();
-  if (!state.branches.some(b => b.outlet)) { btn.disabled = true; info.innerHTML = '<span class="hint">Pilih branch untuk mulai.</span>'; return; }
-  let msg = `${s.nb} branch · ${s.ni} SKU · total ERO ${fmt(s.total)}`;
-  if (s.bad) msg += ` · <span class="bad">${s.bad} SKU stok kurang</span>`;
-  if (s.incomplete) msg += ` · <span class="hint">${s.incomplete} bagian belum lengkap</span>`;
-  info.innerHTML = msg;
-  btn.disabled = state.busy || s.incomplete > 0 || s.ni === 0 || (s.bad > 0 && !state.cfg.allowShortage) || !$('#tanggal').value;
-}
-
-/* ---------- rincian (dipakai untuk tinjauan & rekap) ---------- */
-function reviewData() {
-  const dm = demandMap(), k = $('#tanggal').value;
-  return {
-    tanggal: k,
-    branches: state.branches.map(b => ({
-      outlet: b.outlet.outlet, warehouse: b.outlet.warehouse, storeManager: b.outlet.storeManager, areaManager: b.outlet.areaManager,
-      items: b.items.map(it => {
-        const e = evalItem(b, it, dm);
-        return { sku: it.sku, soAwal: toNum(it.soAwal), soAkhir: toNum(it.soAkhir), smu: toNum(it.smu),
-                 smuHarian: e.c.smuHarian, doc: e.c.doc, jumlah: e.c.jumlah, stok: e.st.qty, short: !!e.problem };
-      })
-    }))
-  };
-}
-
-function detailHtml(d, mode) {
-  const sumJ = items => items.reduce((s, i) => s + i.jumlah, 0);
-  const grand = d.branches.reduce((s, b) => s + sumJ(b.items), 0);
-  const nSku = d.branches.reduce((s, b) => s + b.items.length, 0);
-  const head = [['Tanggal ERO', dmy(d.tanggal)], ['Jumlah branch', d.branches.length], ['Jumlah SKU', nSku]];
-  if (mode === 'recap') head.unshift(['ID pengajuan', d.id]);
-  let h = '<div class="recap-head">' + head.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('') + '</div>';
-  d.branches.forEach(b => {
-    h += `<div class="dblock"><div class="dtitle"><b>${esc(b.outlet)}</b>
-      <span>${esc(b.warehouse)} · SM: ${esc(b.storeManager || '–')} · AM: ${esc(b.areaManager || '–')}</span></div>
-      <div class="tablewrap"><table><thead><tr><th>SKU</th><th>SO awal</th><th>SO akhir</th><th>SMU</th><th>SMU harian</th><th>DOC</th><th>Jumlah ERO</th>
-      <th>${mode === 'recap' ? 'Stok gudang<br>sebelum → sesudah' : 'Stok gudang'}</th></tr></thead><tbody>` +
-      b.items.map(i => `<tr class="${i.short ? 'badrow' : ''}"><td>${esc(i.sku)}</td><td>${fmt(i.soAwal)}</td><td>${fmt(i.soAkhir)}</td><td>${fmt(i.smu)}</td>
-        <td>${fmt(i.smuHarian)}</td><td>${i.doc === null ? '∞' : fmt(i.doc)}</td><td><b>${fmt(i.jumlah)}</b></td>
-        <td class="${i.short ? 'bad' : ''}">${mode === 'recap' ? fmt(i.stokSebelum) + ' → ' + fmt(i.stokSesudah) : fmt(i.stok)}</td></tr>`).join('') +
-      `</tbody><tfoot><tr><td colspan="6">Total ${esc(b.outlet)}</td><td>${fmt(sumJ(b.items))}</td><td></td></tr></tfoot></table></div></div>`;
-  });
-  return h + `<div class="grand"><span>Total ERO semua branch</span><span>${fmt(grand)}</span></div>`;
-}
-
-/* ---------- tinjau & ajukan ---------- */
-function openReview() {
-  const d = reviewData();
-  const short = d.branches.some(b => b.items.some(i => i.short));
-  $('#reviewBody').innerHTML = detailHtml(d, 'review') +
-    (short ? '<p class="dlg-warn">Ada SKU dengan stok gudang kurang (merah). Pengajuan tetap akan diproses.</p>' : '');
-  $('#review').showModal();
-}
-
-async function submit() {
-  if (state.busy) return;
-  state.busy = true;
-  const ok = $('#reviewOk'); ok.disabled = true; $('#reviewBack').disabled = true;
-  ok.innerHTML = '<span class="spinner"></span>Mengajukan…';
-  showBanner('');
-  try {
-    const res = await apiPost({
-      action: 'submit', tanggal: $('#tanggal').value,
-      branches: state.branches.map(b => ({
-        outlet: b.outlet.outlet,
-        items: b.items.map(i => ({ sku: i.sku, soAwal: toNum(i.soAwal), soAkhir: toNum(i.soAkhir), smu: toNum(i.smu) }))
-      }))
-    });
-    $('#review').close();
-    if (!res.ok) {
-      showBanner(res.error);
-      const whs = [...new Set(state.branches.map(b => b.outlet.warehouse))];
-      await Promise.all(whs.map(w => loadWh(w, true)));
-      state.branches.forEach(refreshSkuOptions); updateAll(); return;
-    }
-    showRecap(res);
-  } catch (e) {
-    $('#review').close();
-    showBanner('Gagal menghubungi server: ' + e.message + '. Cek Riwayat ERO sebelum mencoba lagi agar tidak terkirim dua kali.');
-  } finally {
-    state.busy = false; ok.disabled = false; $('#reviewBack').disabled = false; ok.textContent = 'Konfirmasi & Ajukan'; updateBar();
-  }
-}
-
-function showRecap(r) {
-  state.lastRecap = r;
-  $('#recapBody').innerHTML = detailHtml(r, 'recap');
-  $('#formView').classList.add('hidden'); $('#bar').classList.add('hidden');
-  $('#recap').classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function copyRecap() {
-  const r = state.lastRecap; if (!r) return;
-  const lines = [];
-  r.branches.forEach(b => b.items.forEach(i => lines.push(
-    [dmy(r.tanggal), b.warehouse, b.outlet, i.sku, i.soAwal, i.soAkhir, i.smu, i.doc === null ? '' : +i.doc.toFixed(2), i.jumlah].join('\t'))));
-  navigator.clipboard.writeText(lines.join('\n')).then(() => {
-    $('#copyBtn').textContent = 'Tersalin ✓'; setTimeout(() => $('#copyBtn').textContent = 'Salin rekap', 1800);
-  });
-}
-
-function resetAll() {
-  $('#recap').classList.add('hidden'); $('#formView').classList.remove('hidden'); $('#bar').classList.remove('hidden');
-  state.wh = {};                                  // stok berubah setelah pengurangan; muat ulang saat branch dipilih
-  state.branches = []; $('#branches').innerHTML = '';
-  addBranch(false);
-}
-
-/* ---------- konversi SKU ---------- */
-const nf4 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 });
-const fmt4 = n => (n === null || n === undefined || isNaN(n)) ? '–' : nf4.format(n);
-const normName = s => String(s || '').replace(/\s+/g, ' ').trim().toUpperCase();
-
-function setupConv() {
-  if (!state.konv) {
-    $('#cvSku').innerHTML = '<option value="">SKU tidak tersedia</option>';
-    $('#cvOut').innerHTML = '<p class="cv-err">Master SKU Konversi tidak terbaca' + (state.konvError ? ': ' + esc(state.konvError) : '. Pastikan Code.gs terbaru sudah di-deploy sebagai versi baru.') + '</p>';
-    $('#cvBtn').disabled = true; return;
-  }
-  const list = state.konv.products.slice().sort((x, y) => x.product.localeCompare(y.product, 'id'));
-  $('#cvSku').innerHTML = '<option value="">Pilih SKU…</option>' + list.map(p => `<option value="${esc(p.product)}">${esc(p.product)}</option>`).join('');
-}
-function findConvProduct() {
-  const n = normName($('#cvSku').value);
-  return state.konv && state.konv.products.find(p => normName(p.product) === n);
-}
-function convNote(n) {
-  const m = /^SUBSTITUTE\((.*)\)$/i.exec(n || '');
-  return m ? 'Substitusi untuk ' + m[1] : (n || '');
-}
-function convert() {
-  const out = $('#cvOut');
-  const p = findConvProduct(), qty = toNum($('#cvQty').value);
-  if (!p) { out.innerHTML = '<p class="cv-err">SKU tidak ditemukan. Pilih dari daftar.</p>'; return; }
-  if (qty === null || qty < 0) { out.innerHTML = '<p class="cv-err">Isi jumlah dengan angka ≥ 0.</p>'; return; }
-
-  const stockQty = qty / p.factor;
-  let html = `<div class="cv-main">
-      <span>Hasil dalam satuan stok</span>
-      <b>${fmt4(stockQty)} ${esc(p.unitStock)}</b>
-      <small>${fmt4(qty)} ${esc(p.unitSmall)} ÷ ${fmt4(p.factor)} ${esc(p.unitSmall)}/${esc(p.unitStock)}</small>
-    </div>`;
-
-  const base = state.konv.bases.find(b => normName(b.product) === normName(p.product));
-  if (base) {
-    html += '<h3>Konversi ke SKU lain</h3><ul class="tg">' + base.targets.map(t => {
-      const v = stockQty / base.qty * t.factor;
-      const note = convNote(t.note);
-      return `<li><div class="n">${esc(t.product)}</div>
-        <div class="r"><span>Hasil</span><b>${fmt4(v)} ${esc(t.unit)}</b></div>
-        ${note ? `<div class="note">${esc(note)}</div>` : ''}</li>`;
-    }).join('') + '</ul>';
-  }
-  out.innerHTML = html;
-}
-$('#cvSku').addEventListener('change', () => {
-  const p = findConvProduct();
-  $('#cvUnit').textContent = p ? '(dalam ' + p.unitSmall + ')' : '';
-  $('#cvOut').innerHTML = '';
-});
-$('#cvQty').addEventListener('input', () => { $('#cvOut').innerHTML = ''; });
-$('#cvQty').addEventListener('keydown', e => { if (e.key === 'Enter') convert(); });
-$('#cvBtn').addEventListener('click', convert);
-
-
-/* ---------- event ---------- */
-$('#tanggal').addEventListener('change', updateAll);
-$('#addBranchBtn').addEventListener('click', () => addBranch(true));
-$('#submitBtn').addEventListener('click', openReview);
-$('#reviewBack').addEventListener('click', () => $('#review').close());
-$('#reviewOk').addEventListener('click', submit);
-$('#newBtn').addEventListener('click', resetAll);
-$('#copyBtn').addEventListener('click', copyRecap);
-$('#printBtn').addEventListener('click', () => window.print());
-init();
-</script>
-</body>
-</html>
+// ===== TREND SMU =====
+function trendV(){const M=META.trend;if(!M.to){M.to=iso(S.last);M.from=iso(new Date(+S.last-29*864e5))}if(!M.sku)M.sku=S.skus[0]||'';
+ return`<div class=card><div class=row><label>SKU<select onchange="META.trend.sku=this.value;draw()">${S.skus.map(s=>`<option ${s==M.sku?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+<label>Dari<input type=date value="${M.from}" onchange="META.trend.from=this.value;draw()"></label><label>Sampai<input type=date value="${M.to}" onchange="META.trend.to=this.value;draw()"></label>
+<label>Cari branch<input value="${esc(q)}" oninput="q=this.value.toLowerCase();render()"></label></div>${chips('trend','tt')}</div><div class=card><canvas id=cv height=110></canvas></div>`}
+function tt(i,c){SEL.trend[i]=c;draw()}
+function draw(){const M=META.trend,bs=Object.keys(SEL.trend).filter(i=>SEL.trend[i]).map(i=>S.br[i].name),cv=$('#cv');if(!cv)return;if(ch)ch.destroy();
+ const f=+new Date(M.from),e=+new Date(M.to),days=[];for(let x=f;x<=e;x+=864e5)days.push(iso(new Date(x+new Date().getTimezoneOffset()*6e4)));
+ ch=new Chart(cv,{type:'line',data:{labels:days,datasets:bs.map(n=>{const m={};(S.idx[n+'|'+M.sku]||[]).forEach(r=>m[iso(r.d)]=(m[iso(r.d)]||0)+r.v);return{label:n,data:days.map(d=>m[d]??null),tension:.25,spanGaps:true}})},options:{plugins:{title:{display:true,text:'Daily SMU – '+M.sku}},scales:{y:{beginAtZero:true}}}})}
+boot();setInterval(async()=>{if(tab!='trend'){const k=document.activeElement;await boot();}},3e5);
+</script></body></html>
