@@ -42,7 +42,7 @@ const nowL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStri
 const fd=d=>d.toLocaleString('id-ID',{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 ['epo','ero'].forEach(t=>META[t]={dt:nowL(),del:{}});META.trend={from:'',to:'',br:'',cat:'',sku:''};
 function csv(t){const r=[];let w=[],c='',z=0;for(let i=0;i<t.length;i++){const h=t[i];if(z){if(h=='"'){if(t[i+1]=='"'){c+='"';i++}else z=0}else c+=h}else if(h=='"')z=1;else if(h==','){w.push(c);c=''}else if(h=='\n'){w.push(c);r.push(w);w=[];c=''}else if(h!='\r')c+=h}w.push(c);r.push(w);return r}
-const load=(n,rg)=>fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(n)}${rg?'&range='+rg:''}`).then(r=>{if(!r.ok)throw Error(n);return r.text()}).then(csv).then(a=>a.filter(r=>r.some(x=>x.trim())));
+const load=(n,rg,raw)=>fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(n)}${rg?'&range='+rg:''}`).then(r=>{if(!r.ok)throw Error(n);return r.text()}).then(csv).then(a=>raw?a:a.filter(r=>r.some(x=>x.trim())));
 function num(s){s=String(s||'').trim();if(!s)return NaN;if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(/^\d{1,3}(,\d{3})+$/.test(s))s=s.replace(/,/g,'');else s=s.replace(',','.');return parseFloat(s)}
 const MON={jan:0,feb:1,mar:2,apr:3,may:4,mei:4,jun:5,jul:6,aug:7,agu:7,sep:8,oct:9,okt:9,nov:10,dec:11,des:11};
 function pd(s){s=String(s).trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return new Date(+m[1],m[2]-1,+m[3]);
@@ -56,12 +56,14 @@ function sz(n){let m=n.match(/\((\d+(?:[.,]\d+)?)\s*(KG|GR|G|L|ML|PCS|LBR)\)/i)|
 const un=s=>(S.conv[N(s)]||{}).u||(s.match(/\/(PCK|PCS|KG|ML)\b/i)||[])[1]||'PCS';
 const hourly=s=>S.cat[s]=='Buah'||CFG.HOURLY.test(s);
 
+async function dates(col){try{const t=await fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:json&headers=2&sheet=${encodeURIComponent(CFG.TAB.master)}&range=${col}:${col}`).then(r=>r.text());
+ const o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));return o.table.rows.map(r=>{const c=r.c&&r.c[0];if(!c)return'';const m=String(c.v).match(/^Date\((\d+),(\d+),(\d+)/);if(m)return iso(new Date(+m[1],+m[2],+m[3]));const d=pd(c.f||c.v||'');return d?iso(d):''})}catch(e){return[]}}
 async function boot(){
  try{
-  const [m,k,d]=await Promise.all([load(CFG.TAB.master),load(CFG.TAB.konv),load(CFG.TAB.smu,'A:G')]);
+  const [m,k,d]=await Promise.all([load(CFG.TAB.master,'',1),load(CFG.TAB.konv),load(CFG.TAB.smu,'A:G')]);
   // Master
   const mh=m.findIndex(r=>r.some(x=>x.trim()=='Branch')),h=m[mh],ib=col(h,/^branch/i),iw=col(h,/warehouse/i),io=col(h,/open/i),ic=col(h,/clos/i),ir=col(h,/reguler/i);
-  S.br=m.slice(mh+1).filter(r=>r[ib]&&r[ib].trim()).map(r=>{const dt=pd(r[ir]||'');return{name:r[ib].trim(),wh:(r[iw]||'').trim(),open:tm(r[io]),close:tm(r[ic]),del:dt?iso(dt):''}});
+  const colL=String.fromCharCode(65+ir),dr=await dates(colL);S.br=m.slice(mh+1).map((r,i)=>({r,i})).filter(x=>x.r[ib]&&x.r[ib].trim()).map(({r,i})=>{const dt=pd(r[ir]||'');return{name:r[ib].trim(),wh:(r[iw]||'').trim(),open:tm(r[io]),close:tm(r[ic]),del:dr[mh-1+i]||(dt?iso(dt):'')}});
   S.br.forEach(b=>{if(isNaN(b.open))b.open=8;if(isNaN(b.close))b.close=21});
   // Daily SMU (Sales Date | Branch | Product | Category | Unit | Qty Total | Value)
   const dh=d.findIndex(r=>/sales date/i.test(r[0])),rec=d.slice(dh+1);
@@ -78,7 +80,7 @@ async function boot(){
    nr++;put(b,s,dt,v/(c?c.c:sz(s)),num(r[6])||0);(map[N(s)]||[]).forEach(x=>put(b,x.t,dt,v*x.f,0))});
   Object.keys(S.bd).forEach(b=>S.bd[b]=[...S.bd[b]]);S.last=new Date(L||Date.now());
   S.skus=[...new Set(Object.keys(S.idx).map(x=>x.split('|').slice(1).join('|')).concat(Object.values(cd)))].sort();
-  $('#sync').textContent='sync '+new Date().toLocaleTimeString('id-ID')+' · data s/d '+iso(S.last)+' · '+S.br.length+' branch, '+S.skus.length+' SKU, '+nr+' baris';if(!nr)msg('Daily SMU terbaca 0 baris — cek nama tab & akses sheet.');
+  $('#sync').textContent='sync '+new Date().toLocaleTimeString('id-ID')+' · data s/d '+iso(S.last)+' · kirim reguler '+(S.br[0]||{}).del+' · '+S.br.length+' branch, '+S.skus.length+' SKU, '+nr+' baris';if(!nr)msg('Daily SMU terbaca 0 baris — cek nama tab & akses sheet.');
  }catch(e){msg('Gagal memuat sheet "'+e.message+'". Pastikan sheet dibagikan "Anyone with the link – Viewer".')}
  render()}
 function msg(t){const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=1,9000)}
@@ -105,7 +107,7 @@ ${UI[t].br?`<select onchange="addBr('${t}',this.value)"><option value="">Pilih b
  (SEL[t].length?SEL[t].map((e,k)=>card(t,e,k)).join('')+`<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button><button onclick="pr('${t}')">🖨 Cetak PDF</button></div>`:'<p class=m>Klik "+ Tambah Branch" untuk memulai.</p>')}
 function card(t,e,k){const b=S.br[e.bi],used=e.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)).forEach(x=>(cats[S.cat[x]||'Lainnya']=cats[S.cat[x]||'Lainnya']||[]).push(x));
  const dd=delDate(b);
- return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:''}<span class=tag>Buka <b>${f1(b.open)}–${f1(b.close)}</b></span>${t=='epo'?`<span class="tag p">Kedatangan buah <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`:(dd?`<span class="tag p">Pengiriman reguler <b>${dfmt(dd)}</b></span>`:'')}${t=='ero'&&dd&&dd>iso(new Date(META.ero.dt))?`<span class=tag>DOC <b>${calc('ero',b,{sku:'',stok:0}).doc} hari</b></span>`:''}${t=='ero'&&(!dd||dd<=iso(new Date(META.ero.dt)))?'<span class="tag w">⚠ Jadwal pengiriman reguler di Master belum diatur / sudah lewat — hubungi admin</span>':''}</div></div>
+ return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:''}<span class=tag>Buka <b>${f1(b.open)}–${f1(b.close)}</b></span>${t=='epo'?`<span class="tag p">Kedatangan buah <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`:(dd?`<span class="tag p">Pengiriman reguler <b>${dfmt(dd)}</b></span>`:'')}${t=='ero'&&dd?`<span class=tag>DOC <b>${calc('ero',b,{sku:'',stok:0}).doc} hari</b></span>`:''}</div></div>
 <span><button onclick="e_('${t}',${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
 ${e.add?`<div class=row style="margin-top:8px"><select onchange="addSku('${t}',${k},this.value)"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></div>`:''}
 <div class=wrap><table><tr><th>SKU</th><th>Daily SMU (avg tgl 1–pengajuan)</th><th>Stok saat ini</th><th>DOC</th><th>Jumlah ${t.toUpperCase()}</th><th></th></tr>
