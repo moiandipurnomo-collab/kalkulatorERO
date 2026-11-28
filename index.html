@@ -2,18 +2,26 @@
 <title>Sistem Request ERO / EPO</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-:root{--bg:#f4f6f8;--c:#fff;--t:#1d2430;--m:#6b7686;--p:#0d6e5b;--b:#dde2e8}
-@media(prefers-color-scheme:dark){:root{--bg:#161a20;--c:#1f252d;--t:#e8ecf1;--m:#98a2b0;--p:#3cc2a5;--b:#333c47}}
-*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--t)}
-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--c);border-bottom:1px solid var(--b)}
-h1{font-size:17px;margin:0}nav{display:flex;gap:6px}
-button,select,input{font:inherit;color:var(--t);background:var(--c);border:1px solid var(--b);border-radius:6px;padding:6px 10px}
-button{cursor:pointer}button.on,button.pri{background:var(--p);color:#fff;border-color:var(--p)}
-main{max-width:1100px;margin:auto;padding:14px}.card{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:12px;margin-bottom:12px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--m)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:130px;overflow:auto}.chip{flex-direction:row;align-items:center;gap:4px;border:1px solid var(--b);border-radius:14px;padding:3px 10px;font-size:13px;color:var(--t)}
-table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--b)}th{font-size:12px;color:var(--m)}td input{width:90px}
-.q{font-weight:700;color:var(--p)}small,.m{color:var(--m)}.wrap{overflow-x:auto}#msg{padding:8px 12px;border-radius:6px;margin-bottom:10px;background:var(--c);border:1px solid var(--p)}
+:root{--bg:#f4f6f8;--c:#fff;--t:#1f2937;--m:#6b7280;--p:#0f766e;--ps:#e3f3f0;--b:#e5e7eb;--w:#b45309;--ws:#fef3e2;--sh:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.05)}
+@media(prefers-color-scheme:dark){:root{--bg:#12171c;--c:#1a2128;--t:#e5e9ee;--m:#9aa5b1;--p:#34d3b0;--ps:#173a35;--b:#2a343e;--w:#f0b35a;--ws:#3a2c14;--sh:0 1px 2px rgba(0,0,0,.3)}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Inter","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--c);border-bottom:1px solid var(--b);position:sticky;top:0;z-index:5}
+h1{font-size:18px;font-weight:650;margin:0;letter-spacing:-.01em}nav{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:12px}
+button,select,input{font:inherit;font-size:14px;color:var(--t);background:var(--c);border:1px solid var(--b);border-radius:10px;padding:8px 12px;outline:none;transition:.15s}
+select:focus,input:focus{border-color:var(--p);box-shadow:0 0 0 3px var(--ps)}
+button{cursor:pointer;font-weight:550}button:hover{border-color:var(--p);color:var(--p)}
+nav button{border:0;background:transparent;padding:7px 16px;color:var(--m)}nav button.on{background:var(--c);color:var(--p);box-shadow:var(--sh)}
+button.pri{background:var(--p);color:#fff;border-color:var(--p)}button.pri:hover{color:#fff;filter:brightness(1.08)}
+main{max-width:1080px;margin:0 auto;padding:22px 20px 60px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:16px;padding:18px 20px;margin-bottom:16px;box-shadow:var(--sh)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:550;color:var(--m)}
+.hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.hd b.n{font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tag{font-size:12.5px;padding:3px 10px;border-radius:99px;background:var(--bg);color:var(--m)}.tag b{color:var(--t)}.tag.p{background:var(--ps);color:var(--p)}.tag.p b{color:var(--p)}.tag.w{background:var(--ws);color:var(--w)}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--b)}th{font-size:12px;font-weight:600;color:var(--m);text-transform:uppercase;letter-spacing:.03em}tbody tr:hover,tr[data-t]:hover{background:var(--bg)}
+td input{width:110px}.q{font-weight:700;color:var(--p);font-size:15px}small,.m{color:var(--m)}.wrap{overflow-x:auto}
+#msg{padding:12px 16px;border-radius:12px;margin-bottom:14px;background:var(--ps);border:1px solid var(--p);color:var(--t)}
+p.m{text-align:center;padding:40px 0}
+@media(max-width:640px){header{padding:12px}main{padding:14px 10px}.card{padding:14px}}
 </style></head><body>
 <header><h1>Sistem Request ERO / EPO</h1><nav id="nav"></nav><span><small id="sync">memuat…</small> <button onclick="boot()">⟳</button></span></header>
 <main><div id="msg" hidden></div><div id="app"></div></main>
@@ -81,6 +89,7 @@ function nextArr(a){for(let i=0;i<9;i++){const d=new Date(a.getFullYear(),a.getM
 function openHrs(a,b,br){let t=0;for(let x=+a;x<+b;x+=9e5){const d=new Date(x),h=d.getHours()+d.getMinutes()/60;if(br.open<br.close?(h>=br.open&&h<br.close):(h>=br.open||h<br.close))t+=.25}return t}
 function nextDay(a,wd){if(wd<0)return'';for(let i=1;i<=8;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);if(d.getDay()==wd)return iso(d)}return''}
 function delDate(b){return b.del}
+const dfmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
 function calc(t,b,r){const sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok),hr=t=='epo'&&hourly(r.sku);let doc,v,u='hari';
  if(t=='epo'){if(hr){const ar=nextArr(sub),jam=Math.max(1,b.close>b.open?b.close-b.open:b.close+24-b.open);doc=(ar-sub)/36e5;u='jam';v=a/jam*openHrs(sub,ar,b)-st}else{doc=CFG.EPO_DAYS;v=a*doc-st}}
  else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd)-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
@@ -95,9 +104,9 @@ function reqV(t){const M=META[t],used=SEL[t].map(e=>e.bi),free=S.br.map((b,i)=>i
 ${UI[t].br?`<select onchange="addBr('${t}',this.value)"><option value="">Pilih branch…</option>${free.map(i=>`<option value="${i}">${esc(S.br[i].name)}</option>`).join('')}</select>`:''}</div></div>`+
  (SEL[t].length?SEL[t].map((e,k)=>card(t,e,k)).join('')+`<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button><button onclick="pr('${t}')">🖨 Cetak PDF</button></div>`:'<p class=m>Klik "+ Tambah Branch" untuk memulai.</p>')}
 function card(t,e,k){const b=S.br[e.bi],used=e.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)).forEach(x=>(cats[S.cat[x]||'Lainnya']=cats[S.cat[x]||'Lainnya']||[]).push(x));
- const info=t=='epo'?`Kedatangan: <b>${fd(nextArr(new Date(META.epo.dt)))}</b>`:'';
- return`<div class=card><div class=row style="justify-content:space-between"><b>${esc(b.name)}</b>${t=='ero'?`<small>${esc(b.wh)}</small>`:''}<small>Buka ${f1(b.open)}–${f1(b.close)}${info?' · '+info:''}</small>${t=='ero'&&(!b.del||b.del<=iso(new Date(META.ero.dt)))?'<b style="color:#c0392b">⚠ Jadwal pengiriman reguler di Master belum diatur / sudah lewat — hubungi admin</b>':''}
-<span><button onclick="e_(${'\''+t+'\''},${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
+ const dd=delDate(b);
+ return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:''}<span class=tag>Buka <b>${f1(b.open)}–${f1(b.close)}</b></span>${t=='epo'?`<span class="tag p">Kedatangan buah <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`:(dd?`<span class="tag p">Pengiriman reguler <b>${dfmt(dd)}</b></span>`:'')}${t=='ero'&&dd&&dd>iso(new Date(META.ero.dt))?`<span class=tag>DOC <b>${calc('ero',b,{sku:'',stok:0}).doc} hari</b></span>`:''}${t=='ero'&&(!dd||dd<=iso(new Date(META.ero.dt)))?'<span class="tag w">⚠ Jadwal pengiriman reguler di Master belum diatur / sudah lewat — hubungi admin</span>':''}</div></div>
+<span><button onclick="e_('${t}',${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
 ${e.add?`<div class=row style="margin-top:8px"><select onchange="addSku('${t}',${k},this.value)"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></div>`:''}
 <div class=wrap><table><tr><th>SKU</th><th>Daily SMU (avg tgl 1–pengajuan)</th><th>Stok saat ini</th><th>DOC</th><th>Jumlah ${t.toUpperCase()}</th><th></th></tr>
 ${e.rows.map((r,j)=>`<tr data-t=${t} data-k=${k} data-i=${j}><td>${esc(r.sku)}</td><td class=a></td><td><input type=number min=0 step=any value="${r.stok}" oninput="sv(this)"></td><td class=d></td><td class=q></td><td><button onclick="SEL.${t}[${k}].rows.splice(${j},1);render()">✕</button></td></tr>`).join('')||'<tr><td colspan=6 class=m>Klik "+ Tambah SKU"</td></tr>'}</table></div></div>`}
