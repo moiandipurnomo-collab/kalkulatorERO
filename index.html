@@ -36,7 +36,7 @@ const fd=d=>d.toLocaleString('id-ID',{weekday:'short',day:'2-digit',month:'short
 function csv(t){const r=[];let w=[],c='',z=0;for(let i=0;i<t.length;i++){const h=t[i];if(z){if(h=='"'){if(t[i+1]=='"'){c+='"';i++}else z=0}else c+=h}else if(h=='"')z=1;else if(h==','){w.push(c);c=''}else if(h=='\n'){w.push(c);r.push(w);w=[];c=''}else if(h!='\r')c+=h}w.push(c);r.push(w);return r}
 const load=(n,rg)=>fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(n)}${rg?'&range='+rg:''}`).then(r=>{if(!r.ok)throw Error(n);return r.text()}).then(csv).then(a=>a.filter(r=>r.some(x=>x.trim())));
 function num(s){s=String(s||'').trim();if(!s)return NaN;if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(/^\d{1,3}(,\d{3})+$/.test(s))s=s.replace(/,/g,'');else s=s.replace(',','.');return parseFloat(s)}
-function pd(s){s=String(s).trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return new Date(+m[1],m[2]-1,+m[3]);if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return new Date(+m[3],m[1]-1,+m[2]);return null} // mm/dd/yyyy sesuai format sheet
+function pd(s){s=String(s).trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return new Date(+m[1],m[2]-1,+m[3]);if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)){let a=+m[1],b=+m[2];if(b>12)[a,b]=[b,a];return new Date(+m[3],b-1,a)}return null} // tanggal Master dibaca dd/mm/yyyy
 function tm(s){const m=String(s).match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);if(!m)return NaN;let h=+m[1];if(/pm/i.test(m[3])&&h<12)h+=12;if(/am/i.test(m[3])&&h==12)h=0;return h+m[2]/60}
 const col=(h,re)=>h.findIndex(x=>re.test(x)),iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 function sz(n){let m=n.match(/\((\d+(?:[.,]\d+)?)\s*(KG|GR|G|L|ML|PCS|LBR)\)/i)||n.match(/\b(\d+(?:[.,]\d+)?)\s*(KG)\b/i);if(m){const v=num(m[1]);return /^(KG|L)$/i.test(m[2])?v*1000:v}return /\/KG\//i.test(n)?1000:1}
@@ -75,7 +75,7 @@ function avg(b,s,sub){const end=Math.min(+sub,+S.last),bd=S.bd[b]||[];let st=+ne
 function nextArr(a){for(let i=0;i<9;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i,CFG.ARRIVAL_HOUR);if(CFG.ARRIVAL_DAYS.includes(d.getDay())&&d>a)return d}}
 function openHrs(a,b,br){let t=0;for(let x=+a;x<+b;x+=9e5){const d=new Date(x),h=d.getHours()+d.getMinutes()/60;if(br.open<br.close?(h>=br.open&&h<br.close):(h>=br.open||h<br.close))t+=.25}return t}
 function nextDay(a,wd){if(wd<0)return'';for(let i=1;i<=8;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);if(d.getDay()==wd)return iso(d)}return''}
-function delDate(b){return META.ero.del[b.name]??b.del}
+function delDate(b){return b.del}
 function calc(t,b,r){const sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok),hr=t=='epo'&&hourly(r.sku);let doc,v,u='hari';
  if(t=='epo'){if(hr){const ar=nextArr(sub),jam=Math.max(1,b.close>b.open?b.close-b.open:b.close+24-b.open);doc=(ar-sub)/36e5;u='jam';v=a/jam*openHrs(sub,ar,b)-st}else{doc=CFG.EPO_DAYS;v=a*doc-st}}
  else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd)-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
@@ -90,8 +90,8 @@ function reqV(t){const M=META[t],used=SEL[t].map(e=>e.bi),free=S.br.map((b,i)=>i
 ${UI[t].br?`<select onchange="addBr('${t}',this.value)"><option value="">Pilih branch…</option>${free.map(i=>`<option value="${i}">${esc(S.br[i].name)}</option>`).join('')}</select>`:''}</div></div>`+
  (SEL[t].length?SEL[t].map((e,k)=>card(t,e,k)).join('')+`<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button><button onclick="pr('${t}')">🖨 Cetak PDF</button></div>`:'<p class=m>Klik "+ Tambah Branch" untuk memulai.</p>')}
 function card(t,e,k){const b=S.br[e.bi],used=e.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)).forEach(x=>(cats[S.cat[x]||'Lainnya']=cats[S.cat[x]||'Lainnya']||[]).push(x));
- const info=t=='epo'?`Kedatangan: <b>${fd(nextArr(new Date(META.epo.dt)))}</b>`:`Kirim reguler: <input type=date value="${delDate(b)}" onchange="META.ero.del['${esc(b.name).replace(/'/g,"\\'")}']=this.value;render()">${delDate(b)&&delDate(b)<iso(new Date(META.ero.dt))?' <b style="color:#c0392b">⚠ tanggal sudah lewat</b>':''}`;
- return`<div class=card><div class=row style="justify-content:space-between"><b>${esc(b.name)}</b>${t=='ero'?`<small>${esc(b.wh)}</small>`:''}<small>Buka ${f1(b.open)}–${f1(b.close)} · ${info}</small>
+ const info=t=='epo'?`Kedatangan: <b>${fd(nextArr(new Date(META.epo.dt)))}</b>`:'';
+ return`<div class=card><div class=row style="justify-content:space-between"><b>${esc(b.name)}</b>${t=='ero'?`<small>${esc(b.wh)}</small>`:''}<small>Buka ${f1(b.open)}–${f1(b.close)}${info?' · '+info:''}</small>${t=='ero'&&(!b.del||b.del<=iso(new Date(META.ero.dt)))?'<b style="color:#c0392b">⚠ Jadwal pengiriman reguler di Master belum diatur / sudah lewat — hubungi admin</b>':''}
 <span><button onclick="e_(${'\''+t+'\''},${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
 ${e.add?`<div class=row style="margin-top:8px"><select onchange="addSku('${t}',${k},this.value)"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></div>`:''}
 <div class=wrap><table><tr><th>SKU</th><th>Daily SMU (avg tgl 1–pengajuan)</th><th>Stok saat ini</th><th>DOC</th><th>Jumlah ${t.toUpperCase()}</th><th></th></tr>
