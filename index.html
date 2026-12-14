@@ -106,7 +106,7 @@ const dfmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',da
 const CATS={epo:['Bahan','Kemasan','Pelengkap'],ero:['Buah','Bahan','Kemasan','Pelengkap']};   // kategori SKU yang boleh dipilih
 const lvOf=e=>S.lv.find(x=>x.lv==e.level);
 function calc(t,e,r){const b=S.br[e.bi],sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok);let doc,v,u='hari';
- if(t=='epo'){const dd=delDate(b),sd=new Date(sub.getFullYear(),sub.getMonth(),sub.getDate());doc=dd?Math.ceil((new Date(dd+'T00:00')-sd)/864e5):NaN;
+ if(t=='epo'){doc=CFG.EPO_DAYS;   // EPO kategori Bahan, Kemasan, Pelengkap: DOC tetap 5 hari
   v=a*doc-st}
  else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd+'T00:00')-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
  return{a,doc,u,q:isNaN(st)||isNaN(v)?NaN:Math.max(0,Math.ceil(v-1e-9)),unit:un(r.sku)}}
@@ -121,7 +121,7 @@ ${UI[t].br?`<select onchange="addBr('${t}',this.value)"><option value="">Pilih b
  (SEL[t].length?SEL[t].map((e,k)=>card(t,e,k)).join('')+`<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button></div>`:'<p class=m>Klik "+ Tambah Branch" untuk memulai.</p>')}
 function card(t,e,k){const b=S.br[e.bi],used=e.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)&&CATS[t].includes(S.cat[x])).forEach(x=>(cats[S.cat[x]||'Lainnya']=cats[S.cat[x]||'Lainnya']||[]).push(x));
  const dd=delDate(b),L=lvOf(e);
- return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:(L?`<span class=tag>Jam buka <b>${hm(L.open)}–${hm(L.close)}</b></span>`:'')}<span class="tag ${dd?'p':'w'}">Tgl pengiriman reguler <b>${dd?dfmt(dd)+' ('+mdy(dd)+')':'belum diisi di Spreadsheet'}</b></span>${dd?`<span class=tag>DOC <b>${calc(t,e,{sku:'',stok:0}).doc} hari</b></span>`:''}</div></div>
+ return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:(L?`<span class=tag>Jam buka <b>${hm(L.open)}–${hm(L.close)}</b></span>`:'')}<span class="tag ${dd?'p':'w'}">Tgl pengiriman reguler <b>${dd?dfmt(dd)+' ('+mdy(dd)+')':'belum diisi di Spreadsheet'}</b></span>${t=='epo'||dd?`<span class=tag>DOC <b>${calc(t,e,{sku:'',stok:0}).doc} hari</b></span>`:''}</div></div>
 <span><button onclick="e_('${t}',${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
 ${t=='epo'?`<div class=row style="margin-top:8px"><label>Jam Buka Toko (data Master)<select onchange="setLv(${k},this.value)"><option value="">Pilih jam buka…</option>${S.lv.map(x=>`<option value="${x.lv}" ${x.lv==e.level?'selected':''}>Jam buka ${hm(x.open)}–${hm(x.close)} · Level ${x.lv}</option>`).join('')}</select></label></div>`:''}
 ${e.add?`<div class=row style="margin-top:8px"><select onchange="addSku('${t}',${k},this.value)"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></div>`:''}
@@ -143,7 +143,7 @@ function pvV(){const p=PV,X=p.t.toUpperCase();
 <div class=wrap><table><tr><th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah ${X}</th></tr>${i.rows.map(r=>`<tr><td>${esc(r.sku)}</td><td>${f1(r.a)} ${r.unit}</td><td>${esc(r.stok)}</td><td>${r.doc}</td><td class=q>${r.q} ${r.unit}</td></tr>`).join('')}</table></div></div>`).join('')}
 const no=t=>t.toUpperCase()+'-'+META[t].dt.replace(/\D/g,'');
 function chk(t){
- {const m=SEL[t].find(e=>!delDate(S.br[e.bi]));if(m){msg('Tanggal Pengiriman Reguler '+S.br[m.bi].name+' belum diisi di Spreadsheet (sheet Master, kolom Pengiriman Reguler).');return null}}
+ if(t=='ero'){const m=SEL[t].find(e=>!delDate(S.br[e.bi]));if(m){msg('Tanggal Pengiriman Reguler '+S.br[m.bi].name+' belum diisi di Spreadsheet (sheet Master, kolom Pengiriman Reguler).');return null}}
  const r=collect(t);if(!r.length||r.some(x=>x.stok===''||isNaN(x.q))){msg('Lengkapi Branch, SKU, dan sisa stok (dan tanggal kirim untuk ERO) terlebih dahulu.');return null}return r}
 async function aju(t){const r=chk(t);if(!r)return;
  if(!CFG.WEB_APP_URL){msg('WEB_APP_URL belum diisi — pasang apps-script.gs terlebih dahulu agar tersimpan ke Riwayat.');return}
