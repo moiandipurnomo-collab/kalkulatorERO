@@ -36,7 +36,6 @@ const CFG={
  WEB_APP_URL:'https://script.google.com/macros/s/AKfycbyH71LdrsRzGazl0AaoraqH1P9AuJrLrkR4Lf8dCEt1hIZtJhW1BS0rdMGsB-k0M_9eqA/exec',            // isi URL Apps Script Web App (lihat apps-script.gs) agar tombol Ajukan menyimpan ke Riwayat
  ARRIVAL_DAYS:[1,4], ARRIVAL_HOUR:12,   // buah datang Senin(1) & Kamis(4) jam 12:00
  EPO_DAYS:5, MIN_DAYS:7,                // SMU = rata-rata tgl 1 s/d tgl pengajuan (jika data < MIN_DAYS hari, pakai 30 hari terakhir)
- HOURLY:/AIR GALON|ES BATU/i,          // selain kategori "Buah", SKU ini juga dihitung per jam
  LEVELS:[{lv:1,open:10,close:20},{lv:2,open:9,close:22},{lv:3,open:8,close:24},{lv:4,open:7,close:3}]   // cadangan jika tabel Level Toko di sheet Master tidak terbaca
 };
 let S={br:[],skus:[],conv:{},cat:{},idx:{},bd:{},last:new Date()},tab='epo',SEL={epo:[],ero:[]},META={},ch=null,q='',PV=null;
@@ -59,9 +58,9 @@ const col=(h,re)=>h.findIndex(x=>re.test(x)),iso=d=>new Date(d-d.getTimezoneOffs
 function sz(n){let m=n.match(/\((\d+(?:[.,]\d+)?)\s*(KG|GR|G|L|ML|PCS|LBR)\)/i)||n.match(/\b(\d+(?:[.,]\d+)?)\s*(KG)\b/i);if(m){const v=num(m[1]);return /^(KG|L)$/i.test(m[2])?v*1000:v}return /\/KG\//i.test(n)?1000:1}
 const un=s=>(S.conv[N(s)]||{}).u||(s.match(/\/(PCK|PCS|KG|ML)\b/i)||[])[1]||'PCS';
 const catOf=s=>S.cat[s]||(/\/BU$/i.test(s)?'Buah':/\/KE$/i.test(s)?'Kemasan':/\/NO$/i.test(s)?'Pelengkap':/^(CUP|PLASTIK|SEDOTAN|STICKER|TISSUE|SENDOK|CUTLERY)/i.test(s)?'Kemasan':/^(KARTU|SURAT|CABLE|SARUNG|THERMAL|TRASHBAG)/i.test(s)?'Pelengkap':'Bahan');
-const hourly=s=>catOf(s)=='Buah'||CFG.HOURLY.test(s);   // dihitung SMU per jam (EPO)
+const hourly=s=>catOf(s)=='Buah';   // hanya Buah (EPO) yang SMU-nya per jam
 const hrsDay=L=>((L.close-L.open)+24)%24||24;            // jam operasional toko per hari
-const fa=n=>isFinite(n)?String(Math.round(n*100)/100):'-';
+const fa=n=>isFinite(n)?n.toFixed(3):'-',fq=n=>isFinite(n)?n.toFixed(2):'-',r2=n=>Math.round(n*100)/100;   // SMU 3 desimal, hasil EPO/ERO 2 desimal
 
 async function delMap(ci){try{const t=await fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:json&headers=0&sheet=${encodeURIComponent(CFG.TAB.master)}&_=${Date.now()}`).then(r=>r.text());
  const o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),mp={};
@@ -112,13 +111,13 @@ const dfmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',da
 const okSku=(t,x)=>{const c=catOf(x);if(t=='ero'&&c=='Buah')return false;return S.kl.has(x)||['Buah','Bahan','Kemasan','Pelengkap'].includes(c)};   // EPO: semua SKU Master Konversi + Buah; ERO: semua kecuali Buah
 const lvOf=e=>S.lv.find(x=>x.lv==e.level);
 function calc(t,e,r){const b=S.br[e.bi],sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok);let doc,v,u='hari';
- if(t=='epo'&&hourly(r.sku)){   // SMU per jam berdasarkan jam operasional toko; DOC = jam buka sampai kedatangan berikutnya setelah EPO tiba
-  const L=lvOf(e),ph=L?a/hrsDay(L):NaN,a1=nextArr(sub),a2=a1&&nextArr(a1),dh=L&&a2?openHrs(sub,a2,L):NaN;v=ph*dh-st;
-  return{a:ph,h:1,doc:dh,u:'jam',q:isNaN(st)||isNaN(v)?NaN:Math.max(0,Math.ceil(v-1e-9)),unit:un(r.sku)}}
- if(t=='epo'){doc=CFG.EPO_DAYS;   // SKU non-per-jam: DOC tetap 5 hari
+ if(t=='epo'&&hourly(r.sku)){   // Buah: SMU per jam (jam operasional toko); DOC = jam buka dari tgl+jam pengajuan s/d pengajuan buah berikutnya
+  const L=lvOf(e),ph=L?a/hrsDay(L):NaN,a1=nextArr(sub),dh=L&&a1?openHrs(sub,a1,L):NaN;v=ph*dh-st;
+  return{a:ph,h:1,doc:dh,u:'jam',q:isNaN(st)||isNaN(v)?NaN:r2(Math.max(0,v)),unit:un(r.sku)}}
+ if(t=='epo'){doc=CFG.EPO_DAYS;   // Bahan, Kemasan, Pelengkap: DOC rata 5 hari
   v=a*doc-st}
  else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd+'T00:00')-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
- return{a,h:0,doc,u,q:isNaN(st)||isNaN(v)?NaN:Math.max(0,Math.ceil(v-1e-9)),unit:un(r.sku)}}
+ return{a,h:0,doc,u,q:isNaN(st)||isNaN(v)?NaN:r2(Math.max(0,v)),unit:un(r.sku)}}
 
 const T={epo:'EPO (Pembelian)',ero:'ERO (Ke Warehouse)',trend:'Trend SMU'},UI={epo:{},ero:{}};
 function render(){$('#nav').innerHTML=Object.keys(T).map(k=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${T[k]}</button>`).join('');
@@ -130,7 +129,7 @@ ${UI[t].br?`<select onchange="addBr('${t}',this.value)"><option value="">Pilih b
  (SEL[t].length?SEL[t].map((e,k)=>card(t,e,k)).join('')+`<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button></div>`:'<p class=m>Klik "+ Tambah Branch" untuk memulai.</p>')}
 function card(t,e,k){const b=S.br[e.bi],used=e.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)&&okSku(t,x)).forEach(x=>(cats[catOf(x)]=cats[catOf(x)]||[]).push(x));
  const dd=delDate(b),L=lvOf(e);
- return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:(L?`<span class=tag>Jam buka <b>${hm(L.open)}–${hm(L.close)} (${hrsDay(L)} jam/hari)</b></span>`:'')}${t=='ero'?`<span class="tag ${dd?'p':'w'}">Tgl pengiriman reguler <b>${dd?dfmt(dd)+' ('+mdy(dd)+')':'belum diisi di Spreadsheet'}</b></span>`:`<span class=tag>Kedatangan berikutnya <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`}${t=='epo'||dd?`<span class=tag>DOC <b>${t=='epo'?CFG.EPO_DAYS+' hari (Buah/per jam: jam buka s/d kedatangan)':calc(t,e,{sku:'',stok:0}).doc+' hari'}</b></span>`:''}</div></div>
+ return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:(L?`<span class=tag>Jam buka <b>${hm(L.open)}–${hm(L.close)} (${hrsDay(L)} jam/hari)</b></span>`:'')}${t=='ero'?`<span class="tag ${dd?'p':'w'}">Tgl pengiriman reguler <b>${dd?dfmt(dd)+' ('+mdy(dd)+')':'belum diisi di Spreadsheet'}</b></span>`:`<span class=tag>Pengajuan buah berikutnya <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`}${t=='epo'||dd?`<span class=tag>DOC <b>${t=='epo'?CFG.EPO_DAYS+' hari (Bahan/Kemasan/Pelengkap) · Buah: jam buka s/d pengajuan buah berikutnya':calc(t,e,{sku:'',stok:0}).doc+' hari'}</b></span>`:''}</div></div>
 <span><button onclick="e_('${t}',${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
 ${t=='epo'?`<div class=row style="margin-top:8px"><label>Jam Buka Toko (data Master)<select onchange="setLv(${k},this.value)"><option value="">Pilih jam buka…</option>${S.lv.map(x=>`<option value="${x.lv}" ${x.lv==e.level?'selected':''}>Jam buka ${hm(x.open)}–${hm(x.close)} · Level ${x.lv}</option>`).join('')}</select></label></div>`:''}
 ${e.add?`<div class=row style="margin-top:8px"><select onchange="addSku('${t}',${k},this.value)"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></div>`:''}
@@ -141,25 +140,31 @@ function setLv(k,v){SEL.epo[k].level=v;render()}
 function e_(t,k,f){SEL[t][k][f]=!SEL[t][k][f];render()}
 function addSku(t,k,v){if(!v)return;SEL[t][k].rows.push({sku:v,stok:''});render()}
 function sv(el){const tr=el.closest('tr');SEL[tr.dataset.t][+tr.dataset.k].rows[+tr.dataset.i].stok=el.value;fill(tr)}
-function fill(tr){const t=tr.dataset.t,e=SEL[t][+tr.dataset.k];try{const c=calc(t,e,e.rows[+tr.dataset.i]);tr.querySelector('.a').textContent=isNaN(c.a)?(c.h?'pilih jam buka':'-'):fa(c.a)+' '+c.unit+(c.h?'/jam':'/hari');tr.querySelector('.d').textContent=f1(c.doc)+' '+c.u;tr.querySelector('.q').textContent=isNaN(c.q)?'-':c.q+' '+c.unit}catch(x){tr.querySelector('.a').textContent='err: '+x.message}}
+function fill(tr){const t=tr.dataset.t,e=SEL[t][+tr.dataset.k];try{const c=calc(t,e,e.rows[+tr.dataset.i]);tr.querySelector('.a').textContent=isNaN(c.a)?(c.h?'pilih jam buka':'-'):fa(c.a)+' '+c.unit+(c.h?'/jam':'/hari');tr.querySelector('.d').textContent=f1(c.doc)+' '+c.u;tr.querySelector('.q').textContent=isNaN(c.q)?'-':fq(c.q)+' '+c.unit}catch(x){tr.querySelector('.a').textContent='err: '+x.message}}
 const fillAll=()=>document.querySelectorAll('tr[data-t]').forEach(fill);
 function collect(t){const out=[];SEL[t].forEach(e=>{const b=S.br[e.bi];e.rows.forEach(r=>{const c=calc(t,e,r);out.push({b:b.name,wh:b.wh,sku:r.sku,a:c.a,stok:r.stok,doc:f1(c.doc)+' '+c.u,unit:c.unit,q:c.q,del:delDate(b),tgl:delDate(b)?dfmt(delDate(b)):'-'})})});return out}
 function snap(t){return{t,no:no(t),dt:META[t].dt,items:SEL[t].map(e=>{const b=S.br[e.bi],L=lvOf(e);return{b:b.name,wh:b.wh,dd:delDate(b),lv:L?{n:L.lv,o:hm(L.open),c:hm(L.close)}:null,rows:e.rows.map(r=>{const c=calc(t,e,r);return{sku:r.sku,a:c.a,h:c.h,stok:r.stok,doc:f1(c.doc)+' '+c.u,unit:c.unit,q:c.q}})}})}}
 function pvV(){const p=PV,X=p.t.toUpperCase();
- return`<div class="row noprint" style="margin-bottom:14px"><button class=pri onclick="window.print()">🖨 Cetak PDF</button><button onclick="PV=null;render()">+ Pengajuan Baru</button></div>
+ return`<div class="row noprint" style="margin-bottom:14px">${p.saved?`<button class=pri onclick="window.print()">🖨 Cetak Ulang PDF</button><button onclick="PV=null;render()">+ Pengajuan Baru</button>`:`<button class=pri onclick="printSave()">🖨 Cetak PDF &amp; Simpan ${X}</button><button onclick="PRINTING=false;PV=null;render()">← Kembali Edit</button>`}</div>
+<div class="noprint ${p.saved?'':'tag w'}" style="margin-bottom:12px">${p.saved?'✔ Tersimpan ke Riwayat '+X+'.':'Belum tersimpan — '+X+' disimpan ke Riwayat setelah Cetak PDF.'}</div>
 <div class="card pv"><h2>Pratinjau ${X}</h2><div class=meta><div><small>Kode ${X}</small><b>${esc(p.no)}</b></div><div><small>Tanggal Pengajuan</small><b>${fd(new Date(p.dt))}</b></div></div></div>`+
  p.items.map(i=>`<div class="card pv"><div class=meta><div><small>Nama Outlet</small><b>${esc(i.b)}</b></div>${p.t=='ero'?`<div><small>Warehouse</small><b>${esc(i.wh)}</b></div>`:(i.lv?`<div><small>Jam Buka (Level ${i.lv.n})</small><b>${i.lv.o}–${i.lv.c}</b></div>`:'')}${p.t=='ero'?`<div><small>Tgl Pengiriman Reguler</small><b>${i.dd?dfmt(i.dd)+' ('+mdy(i.dd)+')':'-'}</b></div>`:''}</div>
-<div class=wrap><table><tr><th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah ${X}</th></tr>${i.rows.map(r=>`<tr><td>${esc(r.sku)}</td><td>${fa(r.a)} ${r.unit}${r.h?'/jam':'/hari'}</td><td>${esc(r.stok)}</td><td>${r.doc}</td><td class=q>${r.q} ${r.unit}</td></tr>`).join('')}</table></div></div>`).join('')}
+<div class=wrap><table><tr><th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah ${X}</th></tr>${i.rows.map(r=>`<tr><td>${esc(r.sku)}</td><td>${fa(r.a)} ${r.unit}${r.h?'/jam':'/hari'}</td><td>${esc(r.stok)}</td><td>${r.doc}</td><td class=q>${fq(r.q)} ${r.unit}</td></tr>`).join('')}</table></div></div>`).join('')}
 const no=t=>t.toUpperCase()+'-'+META[t].dt.replace(/\D/g,'');
 function chk(t){
  if(t=='ero'){const m=SEL[t].find(e=>!delDate(S.br[e.bi]));if(m){msg('Tanggal Pengiriman Reguler '+S.br[m.bi].name+' belum diisi di Spreadsheet (sheet Master, kolom Pengiriman Reguler).');return null}}
  if(t=='epo'){const m=SEL.epo.find(e=>!lvOf(e)&&e.rows.some(x=>hourly(x.sku)));if(m){msg('Pilih Jam Buka Toko untuk '+S.br[m.bi].name+' (dibutuhkan untuk SMU per jam).');return null}}
  const r=collect(t);if(!r.length||r.some(x=>x.stok===''||isNaN(x.q))){msg('Lengkapi Branch, SKU, dan sisa stok (dan tanggal kirim untuk ERO) terlebih dahulu.');return null}return r}
-async function aju(t){const r=chk(t);if(!r)return;
+function aju(t){const r=chk(t);if(!r)return;
  if(!CFG.WEB_APP_URL){msg('WEB_APP_URL belum diisi — pasang apps-script.gs terlebih dahulu agar tersimpan ke Riwayat.');return}
- const pv=snap(t),tg=iso(new Date(META[t].dt)),ts=fd(new Date()),rows=r.map(x=>t=='epo'?[tg,x.b,x.sku,+x.stok,+fa(x.a),x.doc,x.q,ts,no(t)]:[tg,x.wh,x.b,x.sku,+x.stok,+fa(x.a),x.doc,x.q,ts,no(t),x.del]);
+ PV=snap(t);PV.r=r;PV.saved=false;render();scrollTo(0,0)}   // tampilkan pratinjau dulu; penyimpanan dilakukan setelah cetak PDF
+let PRINTING=false;
+function printSave(){if(!PV||PV.saved)return;PRINTING=true;window.print();setTimeout(()=>{if(PRINTING)afterPrint()},1500)}   // cadangan jika browser tidak memicu afterprint
+window.addEventListener('afterprint',()=>afterPrint());
+async function afterPrint(){if(!PRINTING||!PV||PV.saved)return;PRINTING=false;const t=PV.t,r=PV.r,pv=PV;
+ const tg=iso(new Date(pv.dt)),ts=fd(new Date()),rows=r.map(x=>t=='epo'?[tg,x.b,x.sku,+x.stok,+fa(x.a),x.doc,x.q,ts,pv.no]:[tg,x.wh,x.b,x.sku,+x.stok,+fa(x.a),x.doc,x.q,ts,pv.no,x.del]);
  try{await fetch(CFG.WEB_APP_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({sheet:CFG.TAB[t],rows})});
-  PV=pv;SEL[t]=[];META[t].dt=nowL();msg(`${pv.no} diajukan & disimpan ke ${CFG.TAB[t]}.`);render();scrollTo(0,0)}catch(e){msg('Gagal mengirim: '+e.message)}}
+  pv.saved=true;SEL[t]=[];META[t].dt=nowL();PV=null;msg(`${pv.no} dicetak & disimpan ke ${CFG.TAB[t]}.`);render();scrollTo(0,0)}catch(e){msg('Gagal menyimpan: '+e.message)}}
 // ===== TREND SMU =====
 const cat_=s=>S.cat[s]||'Lainnya';
 function trendV(){const M=META.trend;if(!M.to){M.to=iso(S.last);M.from=iso(new Date(+S.last-29*864e5))}
