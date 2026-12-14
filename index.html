@@ -33,7 +33,8 @@ const CFG={
  WEB_APP_URL:'https://script.google.com/macros/s/AKfycbyH71LdrsRzGazl0AaoraqH1P9AuJrLrkR4Lf8dCEt1hIZtJhW1BS0rdMGsB-k0M_9eqA/exec',            // isi URL Apps Script Web App (lihat apps-script.gs) agar tombol Ajukan menyimpan ke Riwayat
  ARRIVAL_DAYS:[1,4], ARRIVAL_HOUR:12,   // buah datang Senin(1) & Kamis(4) jam 12:00
  EPO_DAYS:5, MIN_DAYS:7,                // SMU = rata-rata tgl 1 s/d tgl pengajuan (jika data < MIN_DAYS hari, pakai 30 hari terakhir)
- HOURLY:/AIR GALON|ES BATU/i            // selain kategori "Buah", SKU ini juga dihitung per jam
+ HOURLY:/AIR GALON|ES BATU/i,          // selain kategori "Buah", SKU ini juga dihitung per jam
+ LEVELS:[{lv:1,open:10,close:20},{lv:2,open:9,close:22},{lv:3,open:8,close:24},{lv:4,open:7,close:3}]   // cadangan jika tabel Level Toko di sheet Master tidak terbaca
 };
 let S={br:[],skus:[],conv:{},cat:{},idx:{},bd:{},last:new Date()},tab='epo',SEL={epo:[],ero:[]},META={},ch=null,q='';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -56,15 +57,20 @@ function sz(n){let m=n.match(/\((\d+(?:[.,]\d+)?)\s*(KG|GR|G|L|ML|PCS|LBR)\)/i)|
 const un=s=>(S.conv[N(s)]||{}).u||(s.match(/\/(PCK|PCS|KG|ML)\b/i)||[])[1]||'PCS';
 const hourly=s=>S.cat[s]=='Buah'||CFG.HOURLY.test(s);
 
-async function dates(col){try{const t=await fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:json&headers=2&sheet=${encodeURIComponent(CFG.TAB.master)}&range=${col}:${col}`).then(r=>r.text());
- const o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));return o.table.rows.map(r=>{const c=r.c&&r.c[0];if(!c)return'';const m=String(c.v).match(/^Date\((\d+),(\d+),(\d+)/);if(m)return iso(new Date(+m[1],+m[2],+m[3]));const d=pd(c.f||c.v||'');return d?iso(d):''})}catch(e){return[]}}
+async function delMap(ci){try{const t=await fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:json&headers=0&sheet=${encodeURIComponent(CFG.TAB.master)}&_=${Date.now()}`).then(r=>r.text());
+ const o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),mp={};
+ o.table.rows.forEach(r=>{const c=r.c||[],n=c[ci.b]&&c[ci.b].v!=null?String(c[ci.b].v).trim():'',x=c[ci.d];if(!n||!x||x.v==null)return;
+  const m=String(x.v).match(/^Date\((\d+),(\d+),(\d+)/),d=m?new Date(+m[1],+m[2],+m[3]):pd(x.f||String(x.v));if(d&&!isNaN(d))mp[n]=iso(d)});return mp}catch(e){return{}}}
 async function boot(){
  try{
   const [m,k,d]=await Promise.all([load(CFG.TAB.master,'',1),load(CFG.TAB.konv),load(CFG.TAB.smu,'A:G')]);
   // Master
-  const mh=m.findIndex(r=>r.some(x=>x.trim()=='Branch')),h=m[mh],ib=col(h,/^branch/i),iw=col(h,/warehouse/i),io=col(h,/open/i),ic=col(h,/clos/i),ir=col(h,/reguler/i);
-  const colL=String.fromCharCode(65+ir),dr=await dates(colL);S.br=m.slice(mh+1).map((r,i)=>({r,i})).filter(x=>x.r[ib]&&x.r[ib].trim()).map(({r,i})=>{const dt=pd(r[ir]||'');return{name:r[ib].trim(),wh:(r[iw]||'').trim(),open:tm(r[io]),close:tm(r[ic]),del:dr[mh-1+i]||(dt?iso(dt):'')}});
-  S.br.forEach(b=>{if(isNaN(b.open))b.open=8;if(isNaN(b.close))b.close=21});
+  const mh=m.findIndex(r=>r.some(x=>x.trim()=='Branch')),h=m[mh].map(x=>x.trim()),ib=col(h,/^branch/i),iw=col(h,/warehouse/i),il=col(h,/level/i),io=col(h,/buka|open/i),ic=col(h,/tutup|clos/i),ir=col(h,/reguler/i);
+  const dm=await delMap({b:ib,d:ir}),rows=m.slice(mh+1);
+  // Tabel Level Toko (level -> jam buka/tutup) dibaca dari Master; levelnya dipilih user saat pengajuan EPO
+  S.lv=[];rows.forEach(r=>{const l=num(r[il]),o=tm(r[io]),c=tm(r[ic]);if(isFinite(l)&&!isNaN(o)&&!isNaN(c)&&!S.lv.some(x=>x.lv==l))S.lv.push({lv:l,open:o,close:c})});
+  if(!S.lv.length)S.lv=CFG.LEVELS.slice();S.lv.sort((a,b)=>a.lv-b.lv);
+  S.br=rows.filter(r=>r[ib]&&r[ib].trim()).map(r=>{const n=r[ib].trim(),dt=pd(r[ir]||'');return{name:n,wh:(r[iw]||'').trim(),del:dm[n]||(dt?iso(dt):'')}});
   // Daily SMU (Sales Date | Branch | Product | Category | Unit | Qty Total | Value)
   const dh=d.findIndex(r=>/sales date/i.test(r[0])),rec=d.slice(dh+1);
   const cd={},reg=n=>{n=n.trim();const k=N(n);return cd[k]||(cd[k]=n)},canon=t=>{const k=N(t);if(cd[k])return cd[k];const p=Object.keys(cd).find(x=>x.startsWith(k+' ('));return p?cd[p]:reg(t)};
@@ -80,7 +86,7 @@ async function boot(){
    nr++;put(b,s,dt,v/(c?c.c:sz(s)),num(r[6])||0);(map[N(s)]||[]).forEach(x=>put(b,x.t,dt,v*x.f,0))});
   Object.keys(S.bd).forEach(b=>S.bd[b]=[...S.bd[b]]);S.last=new Date(L||Date.now());
   S.skus=[...new Set(Object.keys(S.idx).map(x=>x.split('|').slice(1).join('|')).concat(Object.values(cd)))].sort();
-  $('#sync').textContent='sync '+new Date().toLocaleTimeString('id-ID')+' · data s/d '+iso(S.last)+' · kirim reguler '+(S.br[0]||{}).del+' · '+S.br.length+' branch, '+S.skus.length+' SKU, '+nr+' baris';if(!nr)msg('Daily SMU terbaca 0 baris — cek nama tab & akses sheet.');
+  $('#sync').textContent='sync '+new Date().toLocaleTimeString('id-ID')+' · data s/d '+iso(S.last)+' · '+S.br.length+' branch ('+S.br.filter(b=>b.del).length+' punya tgl kirim reguler), '+S.skus.length+' SKU, '+nr+' baris';if(!nr)msg('Daily SMU terbaca 0 baris — cek nama tab & akses sheet.');
  }catch(e){msg('Gagal memuat sheet "'+e.message+'". Pastikan sheet dibagikan "Anyone with the link – Viewer".')}
  render()}
 function msg(t){const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=1,9000)}
@@ -92,9 +98,10 @@ function openHrs(a,b,br){let t=0;for(let x=+a;x<+b;x+=9e5){const d=new Date(x),h
 function nextDay(a,wd){if(wd<0)return'';for(let i=1;i<=8;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);if(d.getDay()==wd)return iso(d)}return''}
 function delDate(b){return b.del}
 const dfmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
-function calc(t,b,r){const sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok),hr=t=='epo'&&hourly(r.sku);let doc,v,u='hari';
- if(t=='epo'){if(hr){const ar=nextArr(sub),jam=Math.max(1,b.close>b.open?b.close-b.open:b.close+24-b.open);doc=(ar-sub)/36e5;u='jam';v=a/jam*openHrs(sub,ar,b)-st}else{doc=CFG.EPO_DAYS;v=a*doc-st}}
- else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd)-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
+const lvOf=e=>S.lv.find(x=>x.lv==e.level);
+function calc(t,e,r){const b=S.br[e.bi],sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok),hr=t=='epo'&&hourly(r.sku);let doc,v,u='hari';
+ if(t=='epo'){if(hr){const ar=nextArr(sub),L=lvOf(e);doc=(ar-sub)/36e5;u='jam';if(L){const jam=Math.max(1,L.close>L.open?L.close-L.open:L.close+24-L.open);v=a/jam*openHrs(sub,ar,L)-st}else v=NaN}else{doc=CFG.EPO_DAYS;v=a*doc-st}}
+ else{const dd=delDate(b);doc=dd?Math.ceil((new Date(dd+'T00:00')-new Date(sub.getFullYear(),sub.getMonth(),sub.getDate()))/864e5):NaN;v=a*doc-st}
  return{a,doc,u,q:isNaN(st)||isNaN(v)?NaN:Math.max(0,Math.ceil(v-1e-9)),unit:un(r.sku)}}
 
 const T={epo:'EPO (Pembelian)',ero:'ERO (Ke Warehouse)',trend:'Trend SMU'},UI={epo:{},ero:{}};
@@ -106,28 +113,33 @@ function reqV(t){const M=META[t],used=SEL[t].map(e=>e.bi),free=S.br.map((b,i)=>i
 ${UI[t].br?`<select onchange="addBr('${t}',this.value)"><option value="">Pilih branch…</option>${free.map(i=>`<option value="${i}">${esc(S.br[i].name)}</option>`).join('')}</select>`:''}</div></div>`+
  (SEL[t].length?SEL[t].map((e,k)=>card(t,e,k)).join('')+`<div class=row><button class=pri onclick="aju('${t}')">Ajukan ${t.toUpperCase()}</button><button onclick="pr('${t}')">🖨 Cetak PDF</button></div>`:'<p class=m>Klik "+ Tambah Branch" untuk memulai.</p>')}
 function card(t,e,k){const b=S.br[e.bi],used=e.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)).forEach(x=>(cats[S.cat[x]||'Lainnya']=cats[S.cat[x]||'Lainnya']||[]).push(x));
- const dd=delDate(b);
- return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span>`:''}<span class=tag>Buka <b>${f1(b.open)}–${f1(b.close)}</b></span>${t=='epo'?`<span class="tag p">Kedatangan buah <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`:(dd?`<span class="tag p">Pengiriman reguler <b>${dfmt(dd)}</b></span>`:'')}${t=='ero'&&dd?`<span class=tag>DOC <b>${calc('ero',b,{sku:'',stok:0}).doc} hari</b></span>`:''}</div></div>
+ const dd=delDate(b),L=lvOf(e);
+ return`<div class=card><div class=hd><div><b class=n>${esc(b.name)}</b><div class=tags>${t=='ero'?`<span class=tag>${esc(b.wh)}</span><span class="tag ${dd?'p':'w'}">Tgl pengiriman reguler <b>${dd?dfmt(dd):'belum diisi di Spreadsheet'}</b></span>${dd?`<span class=tag>DOC <b>${calc('ero',e,{sku:'',stok:0}).doc} hari</b></span>`:''}`:`${L?`<span class=tag>Buka <b>${f1(L.open)}–${f1(L.close)}</b></span>`:''}<span class="tag p">Kedatangan buah <b>${fd(nextArr(new Date(META.epo.dt)))}</b></span>`}</div></div>
 <span><button onclick="e_('${t}',${k},'add')">+ Tambah SKU</button> <button onclick="SEL.${t}.splice(${k},1);render()">Hapus Branch</button></span></div>
+${t=='epo'?`<div class=row style="margin-top:8px"><label>Level Toko<select onchange="setLv(${k},this.value)"><option value="">Pilih level…</option>${S.lv.map(x=>`<option value="${x.lv}" ${x.lv==e.level?'selected':''}>Level ${x.lv} (${f1(x.open)}–${f1(x.close)})</option>`).join('')}</select></label></div>`:''}
 ${e.add?`<div class=row style="margin-top:8px"><select onchange="addSku('${t}',${k},this.value)"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></div>`:''}
-<div class=wrap><table><tr><th>SKU</th><th>Daily SMU (avg tgl 1–pengajuan)</th><th>Stok saat ini</th><th>DOC</th><th>Jumlah ${t.toUpperCase()}</th><th></th></tr>
-${e.rows.map((r,j)=>`<tr data-t=${t} data-k=${k} data-i=${j}><td>${esc(r.sku)}</td><td class=a></td><td><input type=number min=0 step=any value="${r.stok}" oninput="sv(this)"></td><td class=d></td><td class=q></td><td><button onclick="SEL.${t}[${k}].rows.splice(${j},1);render()">✕</button></td></tr>`).join('')||'<tr><td colspan=6 class=m>Klik "+ Tambah SKU"</td></tr>'}</table></div></div>`}
+<div class=wrap><table><tr><th>SKU</th><th>Daily SMU (avg tgl 1–pengajuan)</th><th>Stok saat ini</th><th>DOC</th>${t=='ero'?'<th>Tgl Pengiriman Reguler</th>':''}<th>Jumlah ${t.toUpperCase()}</th><th></th></tr>
+${e.rows.map((r,j)=>`<tr data-t=${t} data-k=${k} data-i=${j}><td>${esc(r.sku)}</td><td class=a></td><td><input type=number min=0 step=any value="${r.stok}" oninput="sv(this)"></td><td class=d></td>${t=='ero'?`<td>${dd?dfmt(dd):'-'}</td>`:''}<td class=q></td><td><button onclick="SEL.${t}[${k}].rows.splice(${j},1);render()">✕</button></td></tr>`).join('')||'<tr><td colspan=7 class=m>Klik "+ Tambah SKU"</td></tr>'}</table></div></div>`}
 function addBr(t,i){if(i==='')return;SEL[t].push({bi:+i,rows:[],add:true});UI[t].br=false;render()}
+function setLv(k,v){SEL.epo[k].level=v;render()}
 function e_(t,k,f){SEL[t][k][f]=!SEL[t][k][f];render()}
 function addSku(t,k,v){if(!v)return;SEL[t][k].rows.push({sku:v,stok:''});render()}
 function sv(el){const tr=el.closest('tr');SEL[tr.dataset.t][+tr.dataset.k].rows[+tr.dataset.i].stok=el.value;fill(tr)}
-function fill(tr){const t=tr.dataset.t,e=SEL[t][+tr.dataset.k];try{const c=calc(t,S.br[e.bi],e.rows[+tr.dataset.i]);tr.querySelector('.a').textContent=f1(c.a)+' '+c.unit;tr.querySelector('.d').textContent=f1(c.doc)+' '+c.u;tr.querySelector('.q').textContent=isNaN(c.q)?'-':c.q+' '+c.unit}catch(x){tr.querySelector('.a').textContent='err: '+x.message}}
+function fill(tr){const t=tr.dataset.t,e=SEL[t][+tr.dataset.k];try{const c=calc(t,e,e.rows[+tr.dataset.i]);tr.querySelector('.a').textContent=f1(c.a)+' '+c.unit;tr.querySelector('.d').textContent=f1(c.doc)+' '+c.u;tr.querySelector('.q').textContent=isNaN(c.q)?'-':c.q+' '+c.unit}catch(x){tr.querySelector('.a').textContent='err: '+x.message}}
 const fillAll=()=>document.querySelectorAll('tr[data-t]').forEach(fill);
-function collect(t){const out=[];SEL[t].forEach(e=>{const b=S.br[e.bi];e.rows.forEach(r=>{const c=calc(t,b,r);out.push({b:b.name,wh:b.wh,sku:r.sku,a:c.a,stok:r.stok,doc:f1(c.doc)+' '+c.u,unit:c.unit,q:c.q,tgl:t=='epo'?fd(nextArr(new Date(META.epo.dt))):delDate(b)})})});return out}
+function collect(t){const out=[];SEL[t].forEach(e=>{const b=S.br[e.bi];e.rows.forEach(r=>{const c=calc(t,e,r);out.push({b:b.name,wh:b.wh,sku:r.sku,a:c.a,stok:r.stok,doc:f1(c.doc)+' '+c.u,unit:c.unit,q:c.q,tgl:t=='epo'?fd(nextArr(new Date(META.epo.dt))):(delDate(b)?dfmt(delDate(b)):'-')})})});return out}
 const no=t=>t.toUpperCase()+'-'+META[t].dt.replace(/\D/g,'');
-function chk(t){const r=collect(t);if(!r.length||r.some(x=>x.stok===''||isNaN(x.q))){msg('Lengkapi Branch, SKU, dan sisa stok (dan tanggal kirim untuk ERO) terlebih dahulu.');return null}return r}
+function chk(t){
+ if(t=='epo'){const m=SEL.epo.find(e=>!e.level&&e.rows.some(x=>hourly(x.sku)));if(m){msg('Pilih Level Toko untuk '+S.br[m.bi].name+' terlebih dahulu.');return null}}
+ if(t=='ero'){const m=SEL.ero.find(e=>!delDate(S.br[e.bi]));if(m){msg('Tanggal Pengiriman Reguler '+S.br[m.bi].name+' belum diisi di Spreadsheet (sheet Master, kolom Pengiriman Reguler).');return null}}
+ const r=collect(t);if(!r.length||r.some(x=>x.stok===''||isNaN(x.q))){msg('Lengkapi Branch, SKU, dan sisa stok (dan tanggal kirim untuk ERO) terlebih dahulu.');return null}return r}
 async function aju(t){const r=chk(t);if(!r)return;
  if(!CFG.WEB_APP_URL){msg('WEB_APP_URL belum diisi — pasang apps-script.gs terlebih dahulu agar tersimpan ke Riwayat.');return}
  const tg=iso(new Date(META[t].dt)),ts=fd(new Date()),rows=r.map(x=>t=='epo'?[tg,x.b,x.sku,+x.stok,+f1(x.a),x.doc,x.q,ts,no(t)]:[tg,x.wh,x.b,x.sku,+x.stok,+f1(x.a),x.doc,x.q,ts,no(t)]);
  try{await fetch(CFG.WEB_APP_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({sheet:CFG.TAB[t],rows})});
   msg(`${no(t)} diajukan & disimpan ke ${CFG.TAB[t]}. Silakan cetak PDF.`);SEL[t]=[];META[t].dt=nowL();render()}catch(e){msg('Gagal mengirim: '+e.message)}}
 function pr(t){const r=chk(t);if(!r)return;const w=open('','_blank');
- w.document.write(`<title>${no(t)}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:5px;text-align:left}</style><h2>Form ${t.toUpperCase()}</h2><p>No: ${no(t)}<br>Tanggal: ${fd(new Date(META[t].dt))}</p><table><tr><th>Branch</th>${t=='ero'?'<th>Warehouse</th>':''}<th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah</th><th>${t=='epo'?'Kedatangan':'Kirim'}</th></tr>${r.map(x=>`<tr><td>${esc(x.b)}</td>${t=='ero'?`<td>${esc(x.wh)}</td>`:''}<td>${esc(x.sku)}</td><td>${f1(x.a)}</td><td>${x.stok}</td><td>${x.doc}</td><td>${x.q} ${x.unit}</td><td>${x.tgl}</td></tr>`).join('')}</table>`);w.document.close();setTimeout(()=>w.print(),300)}
+ w.document.write(`<title>${no(t)}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:5px;text-align:left}</style><h2>Form ${t.toUpperCase()}</h2><p>No: ${no(t)}<br>Tanggal: ${fd(new Date(META[t].dt))}</p><table><tr><th>Branch</th>${t=='ero'?'<th>Warehouse</th>':''}<th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah</th><th>${t=='epo'?'Kedatangan':'Tgl Pengiriman Reguler'}</th></tr>${r.map(x=>`<tr><td>${esc(x.b)}</td>${t=='ero'?`<td>${esc(x.wh)}</td>`:''}<td>${esc(x.sku)}</td><td>${f1(x.a)}</td><td>${x.stok}</td><td>${x.doc}</td><td>${x.q} ${x.unit}</td><td>${x.tgl}</td></tr>`).join('')}</table>`);w.document.close();setTimeout(()=>w.print(),300)}
 
 // ===== TREND SMU =====
 const cat_=s=>S.cat[s]||'Lainnya';
