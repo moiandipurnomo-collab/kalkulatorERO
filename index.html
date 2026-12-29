@@ -108,7 +108,7 @@ function delDate(b){return b.del}
 const hm=h=>{h=((h%24)+24)%24;let H=Math.floor(h),M=Math.round((h-H)*60);if(M==60){H=(H+1)%24;M=0}return String(H).padStart(2,'0')+':'+String(M).padStart(2,'0')};
 const mdy=d=>d.slice(5,7)+'/'+d.slice(8,10)+'/'+d.slice(0,4);
 const dfmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
-const okSku=(t,x)=>{const c=catOf(x);if(t=='ero'&&c=='Buah')return false;return S.kl.has(x)||['Buah','Bahan','Kemasan','Pelengkap'].includes(c)};   // EPO: semua SKU Master Konversi + Buah; ERO: semua kecuali Buah
+const okSku=(t,x)=>{const c=catOf(x);if(/wip/i.test(c)||(t=='ero'&&c=='Buah'))return false;return S.kl.has(x)||['Buah','Bahan','Kemasan','Pelengkap'].includes(c)};   // EPO: semua SKU Master Konversi + Buah; ERO: semua kecuali Buah
 const lvOf=e=>S.lv.find(x=>x.lv==e.level);
 function calc(t,e,r){const b=S.br[e.bi],sub=new Date(META[t].dt),a=avg(b.name,r.sku,sub),st=parseFloat(r.stok);let doc,v,u='hari';
  if(t=='epo'&&hourly(r.sku)){   // Buah: SMU per jam (jam operasional toko); DOC = jam buka dari tgl+jam pengajuan s/d pengajuan buah berikutnya
@@ -190,7 +190,7 @@ let DOCS=[],STOCK={},ADMIN='',PID=null,FT='all',BUSY=false;
 async function api(o){
  const r=await fetch(CFG.WEB_APP_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(x=>x.json());
  if(!r.ok)throw Error(r.error);return r}
-async function reload(){try{const r=await api({action:'list'});DOCS=r.docs;STOCK=r.stock;tab=='status'?render():fillAll()}catch(e){msg('Gagal memuat status: '+e.message)}}
+async function reload(){try{const r=await api({action:'list'});DOCS=r.docs;STOCK=r.stock;PID=null;tab=='status'||tab.startsWith('ap')?render():(tab=='ero'&&MODE=='con'?conSum():fillAll())}catch(e){msg('Gagal memuat status: '+e.message)}}
 
 // Air Galon & Es Batu: SMU harian, DOC 2 hari (EPO)
 const calc0=calc;
@@ -206,21 +206,69 @@ fill=function(tr){fill0(tr);if(tr.dataset.t!='ero')return;
  if(c.q>0&&s<c.q)tr.querySelector('.q').insertAdjacentHTML('beforeend',`<br><span class="tag w">${s>0?'Stok WH '+s+' · ':'Stok WH kosong · '}Ajukan EPO</span>`)};
 
 const render0=render;
+T.apEpo='Approval EPO';T.apEro='Approval ERO';
+let FO='',MODE=null,CON={br:[],rec:null,rows:[]},ASK=false;
+function navH(){$('#nav').innerHTML=Object.keys(T).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${T[k]}</button>`).join('');$('#nav').style.flexWrap='wrap'}
+function go(k){tab=k;PID=null;ASK=false;FO='';render();if(k=='status'||k.startsWith('ap'))reload()}
+const opt=(v,l,s)=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(l)}</option>`;
 render=function(){
  $('#app').className=PID===null?'noprint':'';
- if(tab!='status'){PID=null;$('#app').className='noprint';return render0()}
- $('#nav').innerHTML=Object.keys(T).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${T[k]}</button>`).join('');
- if(PID!==null){$('#app').innerHTML=`<div class="row noprint" style="margin-bottom:14px"><button class=pri onclick="window.print()">🖨 Cetak PDF</button><button onclick="PID=null;render()">← Kembali</button></div>`+docV(DOCS[PID],PID,true);return}
- const list=DOCS.map((d,i)=>[d,i]).filter(([d])=>FT=='all'||d.status==FT);
- $('#app').innerHTML=`<div class=card><div class=row><label>Status<select onchange="FT=this.value;render()">${['all','Waiting','Approved'].map(v=>`<option value="${v}" ${v==FT?'selected':''}>${v=='all'?'Semua':v}</option>`).join('')}</select></label><button onclick="reload()">⟳ Muat ulang</button>
- ${ADMIN?'<span class="tag p">Login sebagai Admin</span><button onclick="ADMIN=\'\';render()">Logout</button>':'<label>Password Admin<input type=password id=pw></label><button onclick="login()">Login</button>'}</div></div>`+
- (list.map(([d,i])=>docV(d,i)).join('')||'<p class=m>Belum ada pengajuan.</p>')};
-function go(k){tab=k;PID=null;render();if(k=='status')reload()}
-function docV(d,i,p){const X=d.t.toUpperCase(),ok=d.status=='Approved';
- return`<div class="card pv"><div class=hd><div><b class=n>${X} · ${esc(d.id)}</b></div><span class="tag ${ok?'p':'w'}">${esc(d.status)}</span></div>
+ if(tab=='status'||tab.startsWith('ap')){navH();$('#app').innerHTML=PID===null?listV():printV();return}
+ PID=null;
+ if(tab=='ero'&&MODE!='ind'){navH();$('#app').innerHTML=MODE=='con'?conV():`<div class=card><b class=n>Pilih jenis ERO</b><div class=row style="margin-top:12px"><button class=pri onclick="MODE='ind';render()">Individual Request (per Outlet)</button><button class=pri onclick="MODE='con';render()">Consolidated Request (gabungan Outlet)</button></div></div>`;if(MODE=='con')conSum();return}
+ render0();navH();
+ if(tab=='ero')$('#app').insertAdjacentHTML('afterbegin',`<button onclick="MODE=null;render()" style="margin-bottom:12px">← Ganti jenis request</button>`);
+ // Buah ditaruh paling atas pada dropdown EPO
+ if(tab=='epo')document.querySelectorAll('optgroup[label="Buah"]').forEach(g=>g.parentNode.insertBefore(g,g.parentNode.children[1]))};
+
+// ===== Consolidated ERO =====
+function conV(){const B=S.br,wh=CON.br.length?B[CON.br[0]].wh:null;
+ const free=B.map((b,i)=>i).filter(i=>!CON.br.includes(i)&&(!wh||B[i].wh==wh));
+ const used=CON.rows.map(r=>r.sku),cats={};S.skus.filter(x=>!used.includes(x)&&okSku('ero',x)).forEach(x=>(cats[catOf(x)]=cats[catOf(x)]||[]).push(x));
+ return`<button onclick="MODE=null;render()" style="margin-bottom:12px">← Ganti jenis request</button>
+<div class=card><div class=row><label>Tanggal & jam pengajuan<input type=datetime-local value="${META.ero.dt}" onchange="META.ero.dt=this.value;render()"></label>
+<label>1. Tambah Outlet<select onchange="conAdd(this.value)"><option value="">Pilih outlet…</option>${free.map(i=>`<option value="${i}">${esc(B[i].name)}</option>`).join('')}</select></label>
+${CON.br.length?`<label>Outlet penerima<select onchange="CON.rec=+this.value">${CON.br.map(i=>opt(String(i),B[i].name,String(CON.rec))).join('')}</select></label>`:''}</div>
+<div class=tags>${CON.br.map(i=>`<span class="tag p">${esc(B[i].name)} <a href="#" onclick="conDel(${i});return false">✕</a></span>`).join('')}</div></div>`+
+(CON.br.length?`<div class=card><label>2. Tambah Product<select onchange="if(this.value){CON.rows.push({sku:this.value,st:{}});render()}"><option value="">Pilih SKU…</option>${Object.keys(cats).sort().map(c=>`<optgroup label="${esc(c)}">${cats[c].map(x=>`<option>${esc(x)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+<div class=wrap><table><tr><th>SKU</th>${CON.br.map(i=>`<th>Stok ${esc(B[i].name)}</th>`).join('')}<th>Total Stok</th><th>Total SMU/hari</th><th>Total ERO</th><th></th></tr>
+${CON.rows.map((r,j)=>`<tr><td>${esc(r.sku)}</td>${CON.br.map(i=>`<td><input type=number min=0 step=any style="width:90px" value="${r.st[i]??''}" oninput="CON.rows[${j}].st[${i}]=this.value;conSum()"></td>`).join('')}<td id=cs${j}></td><td id=ca${j}></td><td class=q id=cq${j}></td><td><button onclick="CON.rows.splice(${j},1);render()">✕</button></td></tr>`).join('')}</table></div></div>
+<button class=pri onclick="conAju()">Ajukan ERO Gabungan</button>`:'<p class=m>Tambahkan outlet terlebih dahulu.</p>')}
+function conAdd(v){if(v==='')return;CON.br.push(+v);if(CON.rec===null)CON.rec=+v;render()}
+function conDel(i){CON.br=CON.br.filter(x=>x!=i);if(CON.rec==i)CON.rec=CON.br.length?CON.br[0]:null;render()}
+function conCalc(r){let stok=0,a=0,q=0,full=true;const det=[];
+ CON.br.forEach(i=>{const v=r.st[i]??'',c=calc('ero',{bi:i},{sku:r.sku,stok:v});a+=c.a;
+  if(v===''||isNaN(c.q))full=false;else{stok+=+v;q+=c.q;det.push(S.br[i].name+': '+v)}});
+ return{stok:r2(stok),a,q:full?r2(q):NaN,unit:un(r.sku),det:det.join('; ')}}
+function conSum(){CON.rows.forEach((r,j)=>{if(!$('#cq'+j))return;const c=conCalc(r),w=STOCK[N(S.br[CON.br[0]].wh)+'|'+N(r.sku)]||0;
+ $('#cs'+j).textContent=c.stok+' '+c.unit;$('#ca'+j).textContent=fa(c.a);
+ $('#cq'+j).innerHTML=isNaN(c.q)?'-':fq(c.q)+' '+esc(c.unit)+(c.q>0&&w<c.q?'<br><span class="tag w">Ajukan EPO</span>':'')})}
+async function conAju(){if(BUSY)return;const nod=CON.br.find(i=>!delDate(S.br[i]));
+ if(nod!==undefined)return msg('Tgl Pengiriman Reguler '+S.br[nod].name+' belum diisi di sheet Master.');
+ const rows=CON.rows.map(r=>({sku:r.sku,...conCalc(r)}));
+ if(!rows.length||rows.some(r=>isNaN(r.q)))return msg('Lengkapi product dan stok akhir setiap outlet.');
+ const b=S.br[CON.rec],tg=iso(new Date(META.ero.dt)),ts=fd(new Date());
+ await send('ero',rows.map(r=>({tgl:tg,ts,wh:b.wh,b:b.name,sku:r.sku,stok:r.stok,a:+fa(r.a),doc:'Gabungan',q:r.q,unit:r.unit,wa:delDate(b),detail:r.det})),()=>{CON={br:[],rec:null,rows:[]};MODE=null})}
+async function send(t,items,done){BUSY=true;msg('Mengirim pengajuan…');
+ try{const res=await api({action:'submit',type:t,id:no(t),items});done();META[t].dt=nowL();FT='all';go('status');msg(res.id+' diajukan, status Waiting.')}
+ catch(e){msg('Gagal mengajukan: '+e.message)}BUSY=false}
+
+// ===== Cek Status & Approval =====
+function listV(){const ap=tab.startsWith('ap'),t=tab=='apEpo'?'epo':'ero';
+ const list=DOCS.map((d,i)=>[d,i]).filter(([d])=>(ap?d.t==t&&d.status=='Waiting':FT=='all'||d.status==FT)&&(!FO||d.b==FO||d.rows.some(r=>(r.detail||'').includes(FO+':'))));
+ const login=ADMIN?'<span class="tag p">Login sebagai Admin</span><button onclick="ADMIN=\'\';render()">Logout</button>':'<label>Password Admin<input type=password id=pw></label><button onclick="login()">Login</button>';
+ return`<div class=card><div class=row><label>Outlet<select onchange="FO=this.value;render()">${opt('','Semua Outlet',FO)}${S.br.map(b=>opt(b.name,b.name,FO)).join('')}</select></label>
+${ap?login:`<label>Status<select onchange="FT=this.value;render()">${['all','Waiting','Approved'].map(v=>opt(v,v=='all'?'Semua':v,FT)).join('')}</select></label>`}<button onclick="reload()">⟳ Muat ulang</button></div></div>`+
+ (ap&&!ADMIN?'<p class=m>Login untuk melihat antrian approval.</p>':list.map(([d,i])=>docV(d,i)).join('')||'<p class=m>Tidak ada data.</p>')}
+function printV(){return`<div class="row noprint" style="margin-bottom:14px"><button class=pri onclick="window.print();ASK=true;render()">🖨 Cetak PDF</button><button onclick="PID=null;ASK=false;render()">← Kembali</button>
+${ASK?'<span class="tag w">PDF sudah tercetak?</span><button onclick="printed()">Ya, hilangkan dari daftar</button>':''}</div>`+docV(DOCS[PID],PID,true)}
+async function printed(){const d=DOCS[PID];try{await api({action:'printed',type:d.t,id:d.id});PID=null;ASK=false;await reload()}catch(e){msg(e.message)}}
+function docV(d,i,p){const X=d.t.toUpperCase(),ok=d.status=='Approved',det=d.rows.filter(r=>r.detail);
+ return`<div class="card pv"><div class=hd><b class=n>${X} · ${esc(d.id)}</b><span class="tag ${ok?'p':'w'}">${esc(d.status)}</span></div>
  <div class=meta><div><small>Outlet</small><b>${esc(d.b)}</b></div>${d.wh?`<div><small>Warehouse</small><b>${esc(d.wh)}</b></div>`:''}<div><small>Diajukan</small><b>${esc(d.ts)}</b></div>${ok?`<div><small>Approval</small><b>${esc(d.appr)}</b></div>`:''}</div>
  <div class=wrap><table><tr><th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah ${X}</th><th>Catatan</th></tr>${d.rows.map(r=>`<tr>${[r.sku,r.a,r.stok,r.doc,r.q+' '+r.unit,r.note].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
- ${p?'':`<div class="row noprint" style="margin-top:10px">${ok?`<button class=pri onclick="PID=${i};render()">Lihat & Cetak</button>`:(ADMIN?`<button class=pri onclick="approve(${i})">Approve</button>`:'<small>Menunggu approval Admin</small>')}</div>`}</div>`}
+ ${det.length?`<p><small>Rincian stok per outlet</small>${det.map(r=>`<br><b>${esc(r.sku)}</b> — ${esc(r.detail)}`).join('')}</p>`:''}
+ ${p?'':`<div class="row noprint" style="margin-top:10px">${tab.startsWith('ap')?`<button class=pri onclick="approve(${i})">Approve</button>`:ok?`<button class=pri onclick="PID=${i};render()">Lihat & Cetak</button>`:'<small>Menunggu approval Admin</small>'}</div>`}</div>`}
 async function login(){const pw=$('#pw').value;try{await api({action:'login',password:pw});ADMIN=pw;render()}catch(e){msg(e.message)}}
 async function approve(i){if(BUSY)return;BUSY=true;const d=DOCS[i];msg('Memproses approval…');
  try{await api({action:'approve',password:ADMIN,type:d.t,id:d.id});msg(d.id+' Approved.');await reload()}catch(e){msg(e.message)}BUSY=false}
