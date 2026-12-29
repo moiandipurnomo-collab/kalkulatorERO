@@ -26,7 +26,7 @@ p.m{text-align:center;padding:40px 0}
 .pv h2{margin:0 0 4px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.meta div{background:var(--bg);border-radius:10px;padding:8px 12px}.meta small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.03em}.meta b{font-size:14px}
 @media print{header,#msg,.noprint{display:none!important}:root{--bg:#f4f4f4;--c:#fff;--t:#000;--m:#444;--p:#000;--b:#999}body{background:#fff}main{max-width:none;padding:0}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}}
 </style></head><body>
-<header><h1>Sistem Request ERO / EPO</h1><nav id="nav"></nav><span><small id="sync">memuat…</small> <button onclick="boot()">⟳</button></span></header>
+<header><h1>Sistem Request ERO / EPO</h1><nav id="nav"></nav><span><small id="sync">memuat…</small> <button onclick="boot()">⟳</button> <button id="auth" onclick="auth()">Login</button></span><div id="lp" hidden style="position:absolute;right:16px;top:100%;margin-top:6px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;box-shadow:var(--sh)"><input type=password id=pw placeholder="Password Admin" onkeydown="if(event.key=='Enter')login()"> <button class=pri onclick="login()">Masuk</button></div></header>
 <main><div id="msg" hidden></div><div id="app"></div></main>
 <script>
 // ===== KONFIGURASI =====
@@ -208,7 +208,7 @@ fill=function(tr){fill0(tr);if(tr.dataset.t!='ero')return;
 const render0=render;
 T.apEpo='Approval EPO';T.apEro='Approval ERO';
 let FO='',MODE=null,CON={br:[],rec:null,rows:[]},ASK=false;
-function navH(){$('#nav').innerHTML=Object.keys(T).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${T[k]}</button>`).join('');$('#nav').style.flexWrap='wrap'}
+function navH(){$('#nav').innerHTML=Object.keys(T).filter(k=>ADMIN||!k.startsWith('ap')).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${T[k]}</button>`).join('');$('#nav').style.flexWrap='wrap'}
 function go(k){tab=k;PID=null;ASK=false;FO='';render();if(k=='status'||k.startsWith('ap'))reload()}
 const opt=(v,l,s)=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(l)}</option>`;
 render=function(){
@@ -256,10 +256,9 @@ async function send(t,items,done){BUSY=true;msg('Mengirim pengajuan…');
 // ===== Cek Status & Approval =====
 function listV(){const ap=tab.startsWith('ap'),t=tab=='apEpo'?'epo':'ero';
  const list=DOCS.map((d,i)=>[d,i]).filter(([d])=>(ap?d.t==t&&d.status=='Waiting':FT=='all'||d.status==FT)&&(!FO||d.b==FO||d.rows.some(r=>(r.detail||'').includes(FO+':'))));
- const login=ADMIN?'<span class="tag p">Login sebagai Admin</span><button onclick="ADMIN=\'\';render()">Logout</button>':'<label>Password Admin<input type=password id=pw></label><button onclick="login()">Login</button>';
  return`<div class=card><div class=row><label>Outlet<select onchange="FO=this.value;render()">${opt('','Semua Outlet',FO)}${S.br.map(b=>opt(b.name,b.name,FO)).join('')}</select></label>
-${ap?login:`<label>Status<select onchange="FT=this.value;render()">${['all','Waiting','Approved'].map(v=>opt(v,v=='all'?'Semua':v,FT)).join('')}</select></label>`}<button onclick="reload()">⟳ Muat ulang</button></div></div>`+
- (ap&&!ADMIN?'<p class=m>Login untuk melihat antrian approval.</p>':list.map(([d,i])=>docV(d,i)).join('')||'<p class=m>Tidak ada data.</p>')}
+${ap?'':`<label>Status<select onchange="FT=this.value;render()">${['all','Waiting','Approved'].map(v=>opt(v,v=='all'?'Semua':v,FT)).join('')}</select></label>`}<button onclick="reload()">⟳ Muat ulang</button></div></div>`+
+ (list.map(([d,i])=>docV(d,i)).join('')||'<p class=m>Tidak ada data.</p>')}
 function printV(){return`<div class="row noprint" style="margin-bottom:14px"><button class=pri onclick="window.print();ASK=true;render()">🖨 Cetak PDF</button><button onclick="PID=null;ASK=false;render()">← Kembali</button>
 ${ASK?'<span class="tag w">PDF sudah tercetak?</span><button onclick="printed()">Ya, hilangkan dari daftar</button>':''}</div>`+docV(DOCS[PID],PID,true)}
 async function printed(){const d=DOCS[PID];try{await api({action:'printed',type:d.t,id:d.id});PID=null;ASK=false;await reload()}catch(e){msg(e.message)}}
@@ -269,7 +268,10 @@ function docV(d,i,p){const X=d.t.toUpperCase(),ok=d.status=='Approved',det=d.row
  <div class=wrap><table><tr><th>SKU</th><th>Daily SMU</th><th>Stok</th><th>DOC</th><th>Jumlah ${X}</th><th>Catatan</th></tr>${d.rows.map(r=>`<tr>${[r.sku,r.a,r.stok,r.doc,r.q+' '+r.unit,r.note].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>
  ${det.length?`<p><small>Rincian stok per outlet</small>${det.map(r=>`<br><b>${esc(r.sku)}</b> — ${esc(r.detail)}`).join('')}</p>`:''}
  ${p?'':`<div class="row noprint" style="margin-top:10px">${tab.startsWith('ap')?`<button class=pri onclick="approve(${i})">Approve</button>`:ok?`<button class=pri onclick="PID=${i};render()">Lihat & Cetak</button>`:'<small>Menunggu approval Admin</small>'}</div>`}</div>`}
-async function login(){const pw=$('#pw').value;try{await api({action:'login',password:pw});ADMIN=pw;render()}catch(e){msg(e.message)}}
+function auth(){
+ if(!ADMIN){$('#lp').hidden=!$('#lp').hidden;if(!$('#lp').hidden)$('#pw').focus();return}
+ ADMIN='';$('#auth').textContent='Login';tab.startsWith('ap')?go('epo'):render()}
+async function login(){const pw=$('#pw').value;try{await api({action:'login',password:pw});ADMIN=pw;$('#pw').value='';$('#lp').hidden=true;$('#auth').textContent='Logout';render()}catch(e){msg(e.message)}}
 async function approve(i){if(BUSY)return;BUSY=true;const d=DOCS[i];msg('Memproses approval…');
  try{await api({action:'approve',password:ADMIN,type:d.t,id:d.id});msg(d.id+' Approved.');await reload()}catch(e){msg(e.message)}BUSY=false}
 // Ajukan = simpan sebagai Waiting, lalu pindah ke Cek Status (tanpa cetak)
