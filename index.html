@@ -25,7 +25,35 @@ p.m{text-align:center;padding:40px 0}
 
 .pv h2{margin:0 0 4px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.meta div{background:var(--bg);border-radius:10px;padding:8px 12px}.meta small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.03em}.meta b{font-size:14px}
 @media print{header,#msg,.noprint{display:none!important}:root{--bg:#f4f4f4;--c:#fff;--t:#000;--m:#444;--p:#000;--b:#999}body{background:#fff}main{max-width:none;padding:0}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}}
-</style></head><body>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Tema Tech & SaaS Premium - biru */
+@media screen{
+:root{--bg:#f3f6fd;--c:#fff;--t:#0b1a3a;--m:#5b6b8c;--p:#1d4ed8;--ps:#e6edff;--b:#dde5f6;--sh:0 1px 2px rgba(11,26,58,.04),0 10px 30px -12px rgba(29,78,216,.18)}
+body{font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif}
+header{background:linear-gradient(110deg,#081638,#102a6b 55%,#1d4ed8);border:0;color:#fff;box-shadow:0 8px 24px -12px rgba(8,22,56,.55)}
+header h1{font-weight:800;font-size:19px}
+header small{color:#c7d6ff}
+header span>button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+header span>button:hover{background:#fff;color:#102a6b}
+nav{background:rgba(255,255,255,.1);flex-wrap:wrap}
+nav button{color:#d6e2ff}nav button:hover{color:#fff}
+nav button.on{background:#fff;color:#102a6b}
+#lp{color:var(--t)}
+main{max-width:1160px}
+.card{border-radius:14px}
+.card>.hd b.n{color:var(--p)}
+button.pri{background:linear-gradient(180deg,#3b72f6,#1d4ed8);border-color:#1d4ed8;box-shadow:0 6px 16px -8px rgba(29,78,216,.8)}
+th{background:var(--ps);color:var(--p);text-transform:none;letter-spacing:0;font-size:12.5px}
+td{font-variant-numeric:tabular-nums}
+button:focus-visible,a:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+}
+@media screen and (prefers-color-scheme:dark){
+:root{--bg:#070d1f;--c:#0e1730;--t:#e7edff;--m:#93a3c7;--p:#7aa5ff;--ps:#16244a;--b:#223056}
+header{background:linear-gradient(110deg,#050b1c,#0c1d4d 60%,#17388f)}
+}
+</style>
+</head><body>
 <header><h1>Sistem Request ERO / EPO</h1><nav id="nav"></nav><span><small id="sync">memuat…</small> <button onclick="boot()">⟳</button> <button id="auth" onclick="auth()">Login</button></span><div id="lp" hidden style="position:absolute;right:16px;top:100%;margin-top:6px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;box-shadow:var(--sh)"><input type=password id=pw placeholder="Password Admin" onkeydown="if(event.key=='Enter')login()"> <button class=pri onclick="login()">Masuk</button></div></header>
 <main><div id="msg" hidden></div><div id="app"></div></main>
 <script>
@@ -98,7 +126,9 @@ async function boot(){
  }catch(e){msg('Gagal memuat sheet "'+e.message+'". Pastikan sheet dibagikan "Anyone with the link – Viewer".')}
  render()}
 function msg(t){const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=1,9000)}
-function avg(b,s,sub){const end=Math.min(+sub,+S.last),bd=S.bd[b]||[];let st=+new Date(sub.getFullYear(),sub.getMonth(),1);
+// Standar SMU 1 bulan per outlet (satuan PCK) untuk SKU tanpa data penjualan
+const STD={'SARUNG TANGAN (100 PCS)/PCK/NO':15,'TRASHBAG (25 PCS)/PCK/NO':6,'THERMAL ROLL (10 PCS)/PCK/NO':1};
+function avg(b,s,sub){const sk=Object.keys(STD).find(k=>N(k)==N(s));if(sk)return STD[sk]/30;const end=Math.min(+sub,+S.last),bd=S.bd[b]||[];let st=+new Date(sub.getFullYear(),sub.getMonth(),1);
  const cnt=f=>bd.filter(x=>x>=f&&x<=end).length;if(cnt(st)<CFG.MIN_DAYS)st=end-29*864e5;const n=cnt(st);if(!n)return 0;
  return(S.idx[b+'|'+s]||[]).filter(r=>+r.d>=st&&+r.d<=end).reduce((x,r)=>x+r.v,0)/n}
 function nextArr(a){for(let i=0;i<9;i++){const d=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i,CFG.ARRIVAL_HOUR);if(CFG.ARRIVAL_DAYS.includes(d.getDay())&&d>a)return d}}
@@ -185,6 +215,7 @@ boot();setInterval(()=>{const a=document.activeElement;if(!a||a.tagName=='BODY')
 </script>
 <!-- TEMPEL seluruh blok ini tepat SEBELUM </body> di file HTML lama -->
 <script>
+const PAGE='request';   // 'request' = pengajuan, 'approval' = approval
 T.status='Cek Status';
 let DOCS=[],STOCK={},ADMIN='',PID=null,FT='all',BUSY=false;
 async function api(o){
@@ -208,11 +239,12 @@ fill=function(tr){fill0(tr);if(tr.dataset.t!='ero')return;
 const render0=render;
 T.apEpo='Approval EPO';T.apEro='Approval ERO';
 let FO='',MODE=null,CON={br:[],rec:null,rows:[]},ASK=false;
-function navH(){$('#nav').innerHTML=Object.keys(T).filter(k=>ADMIN||!k.startsWith('ap')).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${T[k]}</button>`).join('');$('#nav').style.flexWrap='wrap'}
+function navH(){$('#nav').innerHTML=Object.keys(T).filter(k=>PAGE=='approval'?k=='status'||k=='apEro'||(k=='apEpo'&&!!ADMIN):!k.startsWith('ap')).map(k=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${T[k]}</button>`).join('');$('#nav').style.flexWrap='wrap'}
 function go(k){tab=k;PID=null;ASK=false;FO='';render();if(k=='status'||k.startsWith('ap'))reload()}
 const opt=(v,l,s)=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(l)}</option>`;
 render=function(){
  $('#app').className=PID===null?'noprint':'';
+ if(tab=='apEpo'&&!ADMIN)tab='apEro';
  if(tab=='status'||tab.startsWith('ap')){navH();$('#app').innerHTML=PID===null?listV():printV();return}
  PID=null;
  if(tab=='ero'&&MODE!='ind'){navH();$('#app').innerHTML=MODE=='con'?conV():`<div class=card><b class=n>Pilih jenis ERO</b><div class=row style="margin-top:12px"><button class=pri onclick="MODE='ind';render()">Individual Request (per Outlet)</button><button class=pri onclick="MODE='con';render()">Consolidated Request (gabungan Outlet)</button></div></div>`;if(MODE=='con')conSum();return}
@@ -270,8 +302,8 @@ function docV(d,i,p){const X=d.t.toUpperCase(),ok=d.status=='Approved',det=d.row
  ${p?'':`<div class="row noprint" style="margin-top:10px">${tab.startsWith('ap')?`<button class=pri onclick="approve(${i})">Approve</button>`:ok?`<button class=pri onclick="PID=${i};render()">Lihat & Cetak</button>`:'<small>Menunggu approval Admin</small>'}</div>`}</div>`}
 function auth(){
  if(!ADMIN){$('#lp').hidden=!$('#lp').hidden;if(!$('#lp').hidden)$('#pw').focus();return}
- ADMIN='';$('#auth').textContent='Login';tab.startsWith('ap')?go('epo'):render()}
-async function login(){const pw=$('#pw').value;try{await api({action:'login',password:pw});ADMIN=pw;$('#pw').value='';$('#lp').hidden=true;$('#auth').textContent='Logout';render()}catch(e){msg(e.message)}}
+ ADMIN='';$('#auth').textContent='Login EPO';PID=null;tab=tab=='apEpo'?'apEro':tab;render()}
+async function login(){const pw=$('#pw').value;try{await api({action:'login',password:pw});ADMIN=pw;tab=PAGE=='approval'?'apEpo':tab;$('#pw').value='';$('#lp').hidden=true;$('#auth').textContent='Logout';render()}catch(e){msg(e.message)}}
 async function approve(i){if(BUSY)return;BUSY=true;const d=DOCS[i];msg('Memproses approval…');
  try{await api({action:'approve',password:ADMIN,type:d.t,id:d.id});msg(d.id+' Approved.');await reload()}catch(e){msg(e.message)}BUSY=false}
 // Ajukan = simpan sebagai Waiting, lalu pindah ke Cek Status (tanpa cetak)
@@ -280,6 +312,8 @@ aju=async function(t){if(BUSY)return;const r=chk(t);if(!r)return;BUSY=true;msg('
  try{const res=await api({action:'submit',type:t,id:no(t),items:r.map(x=>({tgl:tg,ts,wh:x.wh,b:x.b,sku:x.sku,stok:+x.stok,a:+fa(x.a),doc:x.doc,q:x.q,unit:x.unit,wa:t=='ero'?x.del:''}))});
   SEL[t]=[];META[t].dt=nowL();FT='all';go('status');msg(res.id+' diajukan, status Waiting.')}
  catch(e){msg('Gagal mengajukan: '+e.message)}BUSY=false};
+$('#auth').hidden=true;
+if(PAGE=='approval'){ADMIN='open';tab='apEpo';document.title='Approval ERO / EPO';$('h1').textContent=document.title}
 reload();
 </script>
 </body></html>
